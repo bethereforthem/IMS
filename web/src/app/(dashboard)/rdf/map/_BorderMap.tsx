@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { formatDistanceToNow, format } from 'date-fns'
-import type { CameraNode, IntelligenceEvent } from '@/types'
+import type { IntelligenceEvent } from '@/types'
 import { alarmManager, type MapSoundType } from '@/lib/mapSounds'
 import { alertSignalIconHtml, alertSignalPopupHtml, alertEventSoundType, alertEventSeverity } from '@/lib/mapAlertUtils'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
@@ -12,18 +12,15 @@ import { createBaseLayers } from '@/lib/mapBaseLayers'
 type LayerGroup = { clearLayers: () => void; addTo: (m: unknown) => unknown }
 
 interface Props {
-  cameras: CameraNode[]
   events: IntelligenceEvent[]
   alertEvents?: IntelligenceEvent[]
-  showCameras?: boolean
   showDetections?: boolean
 }
 
-export default function BorderMap({ cameras, events, alertEvents = [], showCameras = true, showDetections = true }: Props) {
+export default function BorderMap({ events, alertEvents = [], showDetections = true }: Props) {
   const mapRef          = useRef<unknown>(null)
   const divRef          = useRef<HTMLDivElement>(null)
   const containerRef    = useRef<HTMLDivElement>(null)
-  const cameraLayerRef  = useRef<LayerGroup | null>(null)
   const detectLayerRef  = useRef<LayerGroup | null>(null)
   const alertLayerRef   = useRef<LayerGroup | null>(null)
   const navRef          = useRef<MapNavHandle | null>(null)
@@ -32,8 +29,6 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
   const registeredRef = useRef<Set<string>>(new Set())
   const evSeenRef     = useRef<Set<string>>(new Set())
   const evFirstRef    = useRef(true)
-  const camOffRef     = useRef<Set<string>>(new Set())
-  const camFirstRef   = useRef(true)
   const alertSeenRef  = useRef<Set<string>>(new Set())
   const alertFirstRef = useRef(true)
 
@@ -62,18 +57,6 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
     })
   }, [events])
 
-  // ── Camera offline alarms ──────────────────────────────────────────────────
-  useEffect(() => {
-    if (camFirstRef.current) { camFirstRef.current = false; cameras.filter(c => !c.is_active).forEach(c => camOffRef.current.add(c.id)); return }
-    const current = new Set(cameras.filter(c => !c.is_active).map(c => c.id))
-    for (const id of current) {
-      if (!camOffRef.current.has(id)) { alarmManager.register(`cam-${id}`, 'offline'); registeredRef.current.add(`cam-${id}`) }
-    }
-    for (const id of camOffRef.current) {
-      if (!current.has(id)) { alarmManager.drop(`cam-${id}`); registeredRef.current.delete(`cam-${id}`) }
-    }
-    camOffRef.current = current
-  }, [cameras])
 
   // ── Alert event alarms ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -117,14 +100,14 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
         s.id = 'ims-border-map-css'
         s.textContent = `
           @keyframes ims-alert-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:.75} }
-          .leaflet-control-layers { background:#1e293b !important; border:1px solid #334155 !important; border-radius:8px !important; color:#e2e8f0 !important; font-family:'Courier New',monospace !important; font-size:11px !important; box-shadow:0 4px 20px rgba(0,0,0,.6) !important; }
-          .leaflet-control-layers-toggle { background-color:#1e293b !important; border:1px solid #334155 !important; width:36px !important; height:36px !important; }
+          .leaflet-control-layers { background:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; border-radius:8px !important; color:rgb(var(--c-slate-200)) !important; font-family:'Courier New',monospace !important; font-size:11px !important; box-shadow:0 4px 20px rgba(0,0,0,.6) !important; }
+          .leaflet-control-layers-toggle { background-color:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; width:36px !important; height:36px !important; }
           .leaflet-control-layers-expanded { padding:10px 14px !important; }
-          .leaflet-control-layers label { color:#cbd5e1 !important; margin-bottom:4px !important; display:flex !important; align-items:center !important; gap:6px !important; }
-          .leaflet-control-layers-separator { border-top:1px solid #334155 !important; margin:6px 0 !important; }
+          .leaflet-control-layers label { color:rgb(var(--c-slate-300)) !important; margin-bottom:4px !important; display:flex !important; align-items:center !important; gap:6px !important; }
+          .leaflet-control-layers-separator { border-top:1px solid rgb(var(--c-slate-700)) !important; margin:6px 0 !important; }
           .leaflet-control-layers-base label span, .leaflet-control-layers-overlays label span { margin-left:4px; }
-          .leaflet-control-zoom a { background:#1e293b !important; border:1px solid #334155 !important; color:#94a3b8 !important; }
-          .leaflet-control-zoom a:hover { background:#334155 !important; color:#fff !important; }
+          .leaflet-control-zoom a { background:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; color:rgb(var(--c-slate-400)) !important; }
+          .leaflet-control-zoom a:hover { background:rgb(var(--c-slate-700)) !important; color:#fff !important; }
           .leaflet-popup-content-wrapper { border-radius:4px !important; box-shadow:0 4px 20px rgba(0,0,0,.5) !important; }
           .leaflet-popup-tip-container { display:none; }
         `
@@ -138,16 +121,13 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
       const { layers: baseLayers, initialLayer } = createBaseLayers(L)
       initialLayer.addTo(map)
 
-      const cameraLayer = L.layerGroup(); if (showCameras)    cameraLayer.addTo(map)
       const detectLayer = L.layerGroup(); if (showDetections) detectLayer.addTo(map)
       const alertLayer  = L.layerGroup().addTo(map)
 
-      cameraLayerRef.current = cameraLayer as unknown as LayerGroup
       detectLayerRef.current = detectLayer as unknown as LayerGroup
       alertLayerRef.current  = alertLayer  as unknown as LayerGroup
 
       L.control.layers(baseLayers, {
-        '📡 Border Cameras':   cameraLayer,
         '⚠️ CCTV Detections': detectLayer,
         '🔔 Alert Signals':    alertLayer,
       }, { position: 'topright', collapsed: false }).addTo(map)
@@ -163,33 +143,10 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
     return () => {
       navRef.current?.destroy(); navRef.current = null
       if (mapRef.current) { (mapRef.current as { remove: () => void }).remove(); mapRef.current = null }
-      cameraLayerRef.current = null; detectLayerRef.current = null; alertLayerRef.current = null
+      detectLayerRef.current = null; alertLayerRef.current = null
     }
   }, []) // ← empty deps
 
-  // ── Camera layer ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!mapReady) return
-    const layer = cameraLayerRef.current; if (!layer) return
-    import('leaflet').then((L) => {
-      layer.clearLayers()
-      cameras.forEach(cam => {
-        if (cam.latitude == null || cam.longitude == null) return
-        const color  = cam.is_active ? '#22c55e' : '#ef4444'
-        const border = cam.is_active ? '#16a34a' : '#dc2626'
-        ;(L.circleMarker([cam.latitude, cam.longitude], { radius: 11, fillOpacity: 0.8, fillColor: color, color: border, weight: 2 })
-          .bindPopup(`
-            <div style="min-width:160px;font-size:12px;padding:2px;font-family:system-ui">
-              <div style="font-weight:700;font-size:13px;margin-bottom:4px;font-family:'Courier New',monospace">${cam.node_identifier}</div>
-              ${cam.location_name ? `<div style="color:#64748b;margin-bottom:6px">${cam.location_name}</div>` : ''}
-              <div style="font-weight:700;color:${color}">${cam.is_active ? '● ONLINE' : '● OFFLINE'}</div>
-              ${cam.last_heartbeat ? `<div style="color:#94a3b8;font-size:10px;margin-top:4px">Last seen: ${formatDistanceToNow(new Date(cam.last_heartbeat), { addSuffix: true })}</div>` : ''}
-              <div style="color:#94a3b8;font-family:'Courier New',monospace;font-size:10px;margin-top:2px">${cam.latitude.toFixed(4)}, ${cam.longitude!.toFixed(4)}</div>
-            </div>
-          `, { maxWidth: 240 }) as unknown as { addTo: (g: unknown) => void }).addTo(layer)
-      })
-    })
-  }, [cameras, mapReady])
 
   // ── Detection layer ────────────────────────────────────────────────────────
   useEffect(() => {
@@ -205,11 +162,11 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
           .bindPopup(`
             <div style="min-width:160px;font-size:12px;padding:2px;font-family:system-ui">
               <div style="font-weight:700;font-size:13px;margin-bottom:4px">${ev.suspect_name ?? 'Unknown Subject'}</div>
-              ${ev.camera_node_id ? `<div style="font-family:'Courier New',monospace;color:#64748b;margin-bottom:4px">${ev.camera_node_id}</div>` : ''}
+              ${ev.camera_node_id ? `<div style="font-family:'Courier New',monospace;color:rgb(var(--c-slate-500));margin-bottom:4px">${ev.camera_node_id}</div>` : ''}
               ${ev.confidence_score != null ? `<div style="color:#f97316;font-weight:600">Confidence: ${(ev.confidence_score * 100).toFixed(1)}%</div>` : ''}
               ${ev.criminal_record_found ? `<div style="color:#ef4444;font-weight:700;margin-top:4px">⚠ Record Found</div>` : ''}
-              ${ev.location_description ? `<div style="color:#64748b;margin-top:4px">${ev.location_description}</div>` : ''}
-              <div style="color:#94a3b8;font-size:10px;margin-top:4px">${format(new Date(ev.created_at), 'yyyy-MM-dd HH:mm')}</div>
+              ${ev.location_description ? `<div style="color:rgb(var(--c-slate-500));margin-top:4px">${ev.location_description}</div>` : ''}
+              <div style="color:rgb(var(--c-slate-400));font-size:10px;margin-top:4px">${format(new Date(ev.created_at), 'yyyy-MM-dd HH:mm')}</div>
             </div>
           `, { maxWidth: 260 }) as unknown as { addTo: (g: unknown) => void }).addTo(layer)
       })
@@ -232,11 +189,9 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
   }, [alertEvents, mapReady])
 
   const alarmLabel =
-    alarm.type === 'sos'      ? '🚨 SOS TRIGGERED'  :
     alarm.type === 'criminal' ? '⚠ CRIMINAL RECORD'  :
     alarm.type === 'suspect'  ? '◉ SUSPECT ALERT'    : '⚡ NODE OFFLINE'
   const alarmColor =
-    alarm.type === 'sos'      ? '#ef4444' :
     alarm.type === 'criminal' ? '#fb923c' :
     alarm.type === 'suspect'  ? '#fbbf24' : '#94a3b8'
 
@@ -248,17 +203,17 @@ export default function BorderMap({ cameras, events, alertEvents = [], showCamer
       {alarm.active && (
         <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 1001, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
           <button onClick={() => alarmManager.silence()} className="animate-pulse"
-            style={{ background: '#dc2626', border: '2px solid #fca5a5', borderRadius: 4, color: '#fff', cursor: 'pointer', padding: '6px 16px', fontSize: 12, fontFamily: "'Courier New',monospace", fontWeight: 'bold', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
+            style={{ background: '#dc2626', border: '2px solid #fca5a5', borderRadius: 4, color: '#fff', cursor: 'pointer', padding: '6px 16px', fontSize: 14, fontFamily: "'Courier New',monospace", fontWeight: 'bold', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
             ⬛ STOP ALARM
           </button>
-          <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 3, padding: '2px 10px', fontSize: 9, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', color: alarmColor }}>
+          <div style={{ background: 'rgb(var(--c-slate-800))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: 3, padding: '2px 10px', fontSize: 11, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', color: alarmColor }}>
             {alarmLabel}
           </div>
         </div>
       )}
 
       <button onClick={toggleFullscreen} title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-        style={{ position: 'absolute', bottom: 30, right: 10, zIndex: 1001, background: '#1e293b', border: '1px solid #334155', borderRadius: 4, color: '#e2e8f0', cursor: 'pointer', padding: '5px 9px', fontSize: 11, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', lineHeight: '1', userSelect: 'none' }}>
+        style={{ position: 'absolute', bottom: 30, right: 10, zIndex: 1001, background: 'rgb(var(--c-slate-800))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: 4, color: 'rgb(var(--c-slate-200))', cursor: 'pointer', padding: '5px 9px', fontSize: 13, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', lineHeight: '1', userSelect: 'none' }}>
         {isFullscreen ? '⊡ EXIT FULL' : '⛶ FULLSCREEN'}
       </button>
     </div>

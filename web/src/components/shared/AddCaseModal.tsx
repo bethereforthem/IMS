@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { X, FolderPlus, Loader2 } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { casesApi } from '@/lib/api'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
 
 export interface CreatedCaseData {
   id: string
@@ -17,19 +19,36 @@ export interface CreatedCaseData {
 interface Props {
   onClose: () => void
   onSuccess: (createdCase: CreatedCaseData) => void
+  /**
+   * Opening values for a purpose-specific entry point — the NISS national-security
+   * channel opens at TOP_SECRET / NISS (mandate 2e).
+   *
+   * Defaults only: every field stays editable, and the server re-validates the
+   * classification against the caller's own clearance regardless of what arrives.
+   * A pre-filled form is a convenience, never an authorisation.
+   */
+  defaults?: Partial<{
+    clearance_level: string
+    lead_institution: string
+    category: string
+    status: string
+  }>
+  /** Replaces the modal heading, so the operator can see which channel they are in. */
+  title?: string
 }
 
 const INPUT = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none'
 const SELECT = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-teal-500 focus:outline-none'
 
-export function AddCaseModal({ onClose, onSuccess }: Props) {
+export function AddCaseModal({ onClose, onSuccess, defaults, title: heading }: Props) {
   const { user } = useAuth()
+  const confirm = useConfirm()
   const [form, setForm] = useState({
     title: '',
-    category: 'OTHER',
-    status: 'OPEN',
-    clearance_level: 'CONFIDENTIAL',
-    lead_institution: user?.institution ?? 'RIB',
+    category: defaults?.category ?? 'OTHER',
+    status: defaults?.status ?? 'OPEN',
+    clearance_level: defaults?.clearance_level ?? 'CONFIDENTIAL',
+    lead_institution: defaults?.lead_institution ?? user?.institution ?? 'RIB',
     summary: '',
     incident_date: '',
     location_name: '',
@@ -44,6 +63,19 @@ export function AddCaseModal({ onClose, onSuccess }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.title.trim()) return
+
+    const agreed = await confirm({
+      title: 'Open this case file?',
+      message: 'A case reference is issued and the file is opened under your badge.',
+      details: [
+        `Title: ${form.title.trim()}`,
+        `Category: ${form.category.replace(/_/g, ' ')} · Status ${form.status.replace(/_/g, ' ')}`,
+        `Classification: ${form.clearance_level} · Led by ${form.lead_institution}`,
+      ],
+      confirmLabel: 'Open case',
+    })
+    if (!agreed) return
+
     setSubmitting(true)
     setError(null)
     try {
@@ -58,6 +90,7 @@ export function AddCaseModal({ onClose, onSuccess }: Props) {
         location_name: form.location_name.trim() || undefined,
       })
       const raw = result.data as unknown as CreatedCaseData
+      notifySuccess(`Case ${raw.case_reference} opened — ${form.title.trim()}.`)
       onSuccess({
         id: raw.id,
         case_reference: raw.case_reference,
@@ -69,7 +102,10 @@ export function AddCaseModal({ onClose, onSuccess }: Props) {
       })
     } catch (err: unknown) {
       const e = err as { response?: { data?: { error?: string; message?: string } } }
-      setError(e.response?.data?.error ?? e.response?.data?.message ?? 'Failed to create case. Check your connection and try again.')
+      const message = e.response?.data?.error ?? e.response?.data?.message
+        ?? 'Failed to create case. Check your connection and try again.'
+      setError(message)
+      notifyError(err, message)
     } finally {
       setSubmitting(false)
     }
@@ -81,7 +117,7 @@ export function AddCaseModal({ onClose, onSuccess }: Props) {
         <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
           <div className="flex items-center gap-2">
             <FolderPlus className="h-5 w-5 text-teal-400" />
-            <h2 className="text-sm font-bold text-white">Open New Case</h2>
+            <h2 className="text-sm font-bold text-white">{heading ?? 'Open New Case'}</h2>
           </div>
           <button onClick={onClose} className="text-slate-500 hover:text-slate-300 transition">
             <X className="h-5 w-5" />

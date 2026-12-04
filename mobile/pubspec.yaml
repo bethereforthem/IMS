@@ -1,5 +1,5 @@
 name: ims_mobile
-description: IMS Rwanda — Intelligence Management System Mobile App
+description: Sentinel — National Intelligence Platform mobile client
 version: 3.0.0+1
 publish_to: none
 
@@ -9,30 +9,63 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # Networking
   dio: ^5.10.0
+  connectivity_plus: ^7.0.0
 
   # State management
   flutter_riverpod: ^2.6.1
 
   # Auth & Security
   local_auth: ^3.0.1
-  flutter_secure_storage: ^10.3.1
+  # NOT 10.x. Version 10's cipher stack references
+  # android.hardware.biometrics.BiometricPrompt unconditionally, which only
+  # exists from API 28. On an API 27 handset every storage call throws
+  # ClassNotFoundException, and since the session and server address are read
+  # during startup that presented as a blank white screen on launch.
+  # Field devices are not all new; 9.x supports API 21+.
+  flutter_secure_storage: ^9.2.2
   otp: ^3.2.0
 
   # Camera & ML Kit
   camera: ^0.12.0+1
-  google_mlkit_text_recognition: ^0.15.1
-  google_mlkit_barcode_scanning: ^0.14.2
+  # The three ML Kit plugins share google_mlkit_commons and must move as a SET —
+  # pinning them independently produces "incompatible with" errors that read like
+  # a broken package but are just a split commons version. Ranges, not carets, so
+  # pub picks a consistent family under the installed Flutter (3.41.6; the 0.15.x
+  # line needs >=3.44).
+  google_mlkit_text_recognition: ">=0.13.0 <1.0.0"
+  google_mlkit_barcode_scanning: ">=0.13.0 <1.0.0"
+  # Detection only — ML Kit locates and crops a face. It does NOT produce a
+  # recognition embedding, which is what /identity/verify FACE_SCAN needs; that
+  # comes from the TFLite model. See assets/models/README.md.
+  google_mlkit_face_detection: ">=0.13.0 <1.0.0"
+  tflite_flutter: ^0.11.0
+  # device_info_plus was here and is gone: nothing referenced it, and its win32
+  # ^6 constraint blocked flutter_secure_storage 9.x (which needs win32 ^5 via
+  # flutter_secure_storage_windows). Pinning 9.x is not optional — see the note
+  # on that dependency above. Add device_info_plus back only with a call site.
 
   # Location
-  geolocator: ^14.0.3
+  # Not ^14.0.3: that release added geolocator_linux, which drags in
+  # package_info_plus -> win32 ^6 and collides with flutter_secure_storage 9.x
+  # (win32 ^5). A Linux-only transitive dependency is not worth breaking the
+  # storage pin that keeps the app working on Android 8.1.
+  geolocator: ^14.0.2
   permission_handler: ^12.0.3
 
   # Storage & Offline
-  drift: ^2.34.0
-  drift_flutter: ^0.3.0
+  #
+  # drift/drift_flutter were removed on 2026-09-04. They were never used, and
+  # sqlite3's native-assets build hook fails to fetch libsqlite3.so on this
+  # toolchain, which broke `flutter build apk` outright:
+  #   Target install_code_assets failed: PathNotFoundException ... libsqlite3.so
+  # Add them back deliberately when the offline queue needs a relational store,
+  # and verify the native asset resolves before relying on it. Hive needs no
+  # native assets and is enough for a write-ahead queue of pending captures.
   hive_flutter: ^1.1.0
 
   # UI & Navigation
@@ -44,7 +77,8 @@ dependencies:
   badges: ^3.2.0
 
   # Utilities
-  intl: ^0.20.3
+  # Pinned by flutter_localizations from the SDK — do not raise this constraint.
+  intl: ^0.20.2
   uuid: ^4.5.3
   crypto: ^3.0.7
   image: ^4.9.1
@@ -55,15 +89,29 @@ dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.3
 
+# The launcher icon is the web client's icon (web/public/icon.svg) rendered to
+# PNG: the dark-green Sentinel shield, #052e16 field with a #22c55e rule.
+# Regenerating the android/ folder resets these to Flutter's default, so after any
+# `flutter create` run:  dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: true
-  ios: false
+  ios: true
   image_path: "assets/images/launcher_icon.png"
+  # Matches the shield's field colour so the adaptive icon has no seam against
+  # the artwork on Android 8+.
   adaptive_icon_background: "#052e16"
   adaptive_icon_foreground: "assets/images/launcher_icon_fg.png"
   min_sdk_android: 21
+  # iOS rejects icons with an alpha channel; flutter_launcher_icons flattens it
+  # onto the shield's own background rather than onto white.
+  remove_alpha_ios: true
+  background_color_ios: "#052e16"
 
 flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    # Declared as a directory so the app builds whether or not a face model has
+    # been dropped in. A missing model makes face matching report unavailable at
+    # runtime; it must never make the app fail to build.
+    - assets/models/

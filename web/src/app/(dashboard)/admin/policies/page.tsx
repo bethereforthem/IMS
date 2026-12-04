@@ -6,6 +6,8 @@ import {
   ChevronDown, ChevronRight, Users, AlertTriangle, Loader2, X, Save
 } from 'lucide-react'
 import clsx from 'clsx'
+import { AsyncButton } from '@/components/shared/AsyncButton'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -118,7 +120,7 @@ function PolicyEditor({ mode, policyType, existing, onClose, onSaved }: EditorPr
             <input
               value={form.title}
               onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. Terms of Service — Rwanda Intelligence Management System"
+              placeholder="e.g. Terms of Service — Sentinel — National Intelligence Platform"
               className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
           </div>
@@ -177,9 +179,9 @@ function PolicyEditor({ mode, policyType, existing, onClose, onSaved }: EditorPr
                   ? <div dangerouslySetInnerHTML={{
                       __html: form.content
                         .replace(/^# (.+)$/gm, '<h1 style="font-size:1.1rem;font-weight:700;color:white;margin:1rem 0 0.5rem">$1</h1>')
-                        .replace(/^## (.+)$/gm, '<h2 style="font-size:0.95rem;font-weight:600;color:#cbd5e1;margin:0.75rem 0 0.25rem">$1</h2>')
+                        .replace(/^## (.+)$/gm, '<h2 style="font-size:0.95rem;font-weight:600;color:rgb(var(--c-slate-300));margin:0.75rem 0 0.25rem">$1</h2>')
                         .replace(/\*\*(.+?)\*\*/g, '<strong style="color:white">$1</strong>')
-                        .replace(/^- (.+)$/gm, '<li style="margin-left:1rem;list-style:disc;color:#94a3b8">$1</li>')
+                        .replace(/^- (.+)$/gm, '<li style="margin-left:1rem;list-style:disc;color:rgb(var(--c-slate-400))">$1</li>')
                         .replace(/\n{2,}/g, '<br/><br/>')
                         .replace(/\n/g, '<br/>')
                     }} />
@@ -298,7 +300,7 @@ function PolicyTypeCard({ policies, type, onEdit, onCreate }: PolicyCardProps) {
         </button>
         <button
           onClick={() => onCreate(type)}
-          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-800/60 hover:bg-brand-700/80 text-brand-300 rounded-lg text-xs font-medium transition"
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-brand-700 hover:bg-brand-600 text-white rounded-lg text-xs font-medium transition"
         >
           <Plus className="h-3 w-3" />
           New Version
@@ -317,7 +319,7 @@ function PolicyTypeCard({ policies, type, onEdit, onCreate }: PolicyCardProps) {
                 </p>
                 <p className="text-xs text-slate-500 truncate max-w-sm">{p.title}</p>
               </div>
-              <span className="text-[10px] bg-slate-800 text-slate-500 px-2 py-0.5 rounded-full">
+              <span className="text-[12px] bg-slate-800 text-slate-500 px-2 py-0.5 rounded-full">
                 Superseded
               </span>
             </div>
@@ -361,7 +363,14 @@ export default function AdminPoliciesPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">Policy Management</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-white">Policy Management</h1>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="The documents every operator must accept before they can use the system. Publishing a new version sends everybody back to the acceptance screen at their next sign-in, so it is not a silent change."
+            />
+          </div>
           <p className="text-sm text-slate-400 mt-0.5">
             Manage Terms of Service, Privacy, Security, and Location Sharing policies.
             Publishing a new version requires all users to re-accept.
@@ -412,7 +421,8 @@ export default function AdminPoliciesPage() {
         <div className="flex flex-col items-center gap-3 py-16 text-slate-400">
           <AlertTriangle className="h-8 w-8 text-red-400" />
           <p className="text-sm">Failed to load policies.</p>
-          <button onClick={load} className="text-xs text-brand-400 hover:underline">Retry</button>
+          <AsyncButton onClick={load} busyLabel="Retrying…"
+            className="text-xs text-blue-400 hover:underline">Retry</AsyncButton>
         </div>
       )}
 

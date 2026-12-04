@@ -11,8 +11,11 @@ import {
   ChevronLeft, ChevronRight, RefreshCw, MapPin, Tag,
 } from 'lucide-react'
 import type { Case } from '@/types'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { CASE_STATUS, CLASSIFICATION, useGlossary } from '@/lib/glossary'
 
 type Tab = 'active' | 'all'
+type Scope = 'mine' | 'unit'
 
 const STATUS_BADGE: Record<string, string> = {
   OPEN:                'text-blue-400 bg-blue-950',
@@ -61,72 +64,79 @@ type CaseRow = Case & {
 // ── Case Card ─────────────────────────────────────────────────────────────────
 
 function CaseCard({ c, onOpen }: { c: CaseRow; onOpen: (id: string) => void }) {
+  const describe = useGlossary()
   const progress = PROGRESS_CONFIG[c.status] ?? { pct: 0, color: 'bg-slate-600', bg: 'bg-slate-800' }
   const incident = c.incident_date ? new Date(c.incident_date) : null
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-3 hover:border-rib/20 transition-colors">
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-mono text-rib text-xs font-semibold">{c.case_reference}</span>
-        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', CLASSIFICATION_BADGE[c.classification] ?? 'text-slate-400 bg-slate-800')}>
-          {c.classification?.replace('_', ' ') ?? '—'}
-        </span>
-      </div>
-
-      <div>
-        <p className="text-sm font-bold text-slate-100 leading-snug">{c.title}</p>
-        {c.summary && (
-          <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">{c.summary}</p>
-        )}
-        <div className="mt-1.5 flex items-center gap-2 flex-wrap">
-          <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INSTITUTION_BADGE[c.lead_institution] ?? 'bg-slate-800 text-slate-400')}>
-            {c.lead_institution}
-          </span>
-          <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', STATUS_BADGE[c.status] ?? 'text-slate-400 bg-slate-800')}>
-            {c.status.replace(/_/g, ' ')}
-          </span>
-          {c.category && (
-            <span className="flex items-center gap-1 text-[10px] text-slate-500">
-              <Tag className="h-2.5 w-2.5" />{c.category.replace(/_/g, ' ')}
+    <Tooltip content="One investigation file. The code at the top left is its reference; the badge at the top right says who is allowed to read it. Open the card for the full file.">
+      <div className="rounded-xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-3 hover:border-rib/20 transition-colors">
+        <div className="flex items-start justify-between gap-2">
+          <span className="font-mono text-rib text-xs font-semibold">{c.case_reference}</span>
+          <Tooltip content={describe(CLASSIFICATION, c.classification)}>
+            <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help', CLASSIFICATION_BADGE[c.classification] ?? 'text-slate-400 bg-slate-800')}>
+              {c.classification?.replace('_', ' ') ?? '—'}
             </span>
+          </Tooltip>
+        </div>
+
+        <div>
+          <p className="text-sm font-bold text-slate-100 leading-snug">{c.title}</p>
+          {c.summary && (
+            <p className="text-[13px] text-slate-500 mt-1 line-clamp-2">{c.summary}</p>
           )}
+          <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+            <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INSTITUTION_BADGE[c.lead_institution] ?? 'bg-slate-800 text-slate-400')}>
+              {c.lead_institution}
+            </span>
+            <Tooltip content={describe(CASE_STATUS, c.status)}>
+              <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help', STATUS_BADGE[c.status] ?? 'text-slate-400 bg-slate-800')}>
+                {c.status.replace(/_/g, ' ')}
+              </span>
+            </Tooltip>
+            {c.category && (
+              <span className="flex items-center gap-1 text-[12px] text-slate-500">
+                <Tag className="h-2.5 w-2.5" />{c.category.replace(/_/g, ' ')}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {(incident && !isNaN(incident.getTime())) || c.location_name ? (
+          <div className="flex items-center gap-3 flex-wrap text-[12px] text-slate-500">
+            {incident && !isNaN(incident.getTime()) && (
+              <span>Incident {format(incident, 'dd MMM yyyy')}</span>
+            )}
+            {c.location_name && (
+              <span className="flex items-center gap-1"><MapPin className="h-2.5 w-2.5" />{c.location_name}</span>
+            )}
+          </div>
+        ) : null}
+
+        <div>
+          <div className="flex items-center justify-between text-[12px] text-slate-500 mb-1">
+            <span>Case Progress</span>
+            <span>{progress.pct}%</span>
+          </div>
+          <div className={clsx('h-1.5 rounded-full', progress.bg)}>
+            <div className={clsx('h-1.5 rounded-full transition-all', progress.color)} style={{ width: `${progress.pct}%` }} />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between pt-1">
+          <span className="flex items-center gap-1 text-[12px] text-slate-500">
+            <Clock className="h-3 w-3" />
+            Opened {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
+          </span>
+          <button
+            onClick={() => onOpen(c.id)}
+            className="flex items-center gap-1 text-[12px] font-semibold text-rib border border-rib/30 rounded px-2 py-0.5 hover:bg-rib/10 transition-colors"
+          >
+            <ExternalLink className="h-3 w-3" />
+            View Case
+          </button>
         </div>
       </div>
-
-      {(incident && !isNaN(incident.getTime())) || c.location_name ? (
-        <div className="flex items-center gap-3 flex-wrap text-[10px] text-slate-500">
-          {incident && !isNaN(incident.getTime()) && (
-            <span>Incident {format(incident, 'dd MMM yyyy')}</span>
-          )}
-          {c.location_name && (
-            <span className="flex items-center gap-1"><MapPin className="h-2.5 w-2.5" />{c.location_name}</span>
-          )}
-        </div>
-      ) : null}
-
-      <div>
-        <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1">
-          <span>Case Progress</span>
-          <span>{progress.pct}%</span>
-        </div>
-        <div className={clsx('h-1.5 rounded-full', progress.bg)}>
-          <div className={clsx('h-1.5 rounded-full transition-all', progress.color)} style={{ width: `${progress.pct}%` }} />
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between pt-1">
-        <span className="flex items-center gap-1 text-[10px] text-slate-500">
-          <Clock className="h-3 w-3" />
-          Opened {formatDistanceToNow(new Date(c.created_at), { addSuffix: true })}
-        </span>
-        <button
-          onClick={() => onOpen(c.id)}
-          className="flex items-center gap-1 text-[10px] font-semibold text-rib border border-rib/30 rounded px-2 py-0.5 hover:bg-rib/10 transition-colors"
-        >
-          <ExternalLink className="h-3 w-3" />
-          View Case
-        </button>
-      </div>
-    </div>
+    </Tooltip>
   )
 }
 
@@ -134,7 +144,13 @@ function CaseCard({ c, onOpen }: { c: CaseRow; onOpen: (id: string) => void }) {
 
 export default function RIBCasesPage() {
   const { user } = useAuth()
+  const isInvestigator = user?.role === 'RIB_INVESTIGATOR'
   const [tab, setTab] = useState<Tab>('active')
+  // Investigators land on their own caseload — the page is titled "My Cases"
+  // but listed every case in the institution, so an investigator leading 17 of
+  // 43 saw all 43 presented as theirs. Analysts have no caseload of their own,
+  // so they stay on the unit view.
+  const [scope, setScope] = useState<Scope>('mine')
   const [search, setSearch] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -158,8 +174,9 @@ export default function RIBCasesPage() {
 
   const loadCounts = useCallback(() => {
     // `head`-style count queries: page_size=1 and read `total`.
+    const scoped = scope === 'mine' && isInvestigator ? { lead_officer_id: 'me' } : {}
     const one = (params: Record<string, unknown>) =>
-      casesApi.list({ page_size: 1, ...params }).then(r => r.data?.total ?? 0).catch(() => 0)
+      casesApi.list({ page_size: 1, ...scoped, ...params }).then(r => r.data?.total ?? 0).catch(() => 0)
     Promise.all([
       one({ status: ACTIVE_STATUSES.join(',') }),
       one({ status: 'PROSECUTION' }),
@@ -169,7 +186,7 @@ export default function RIBCasesPage() {
     ]).then(([active, prosecution, closed, topSecret, all]) =>
       setCounts({ active, prosecution, closed, topSecret, all })
     )
-  }, [])
+  }, [scope, isInvestigator])
 
   const loadCases = useCallback(() => {
     setLoading(true)
@@ -178,6 +195,9 @@ export default function RIBCasesPage() {
       page,
       page_size: PAGE_SIZE,
       status: tab === 'active' ? ACTIVE_STATUSES.join(',') : undefined,
+      // Resolved server-side from the caller's token, so the filter cannot be
+      // pointed at another officer's caseload from the client.
+      lead_officer_id: scope === 'mine' && isInvestigator ? 'me' : undefined,
       q: appliedSearch || undefined,
       sort: 'created_at',
       order: 'desc',
@@ -192,13 +212,14 @@ export default function RIBCasesPage() {
         setTotal(0)
       })
       .finally(() => setLoading(false))
-  }, [page, tab, appliedSearch])
+  }, [page, tab, appliedSearch, scope, isInvestigator])
 
   useEffect(() => { loadCounts() }, [loadCounts])
   useEffect(() => { loadCases() }, [loadCases])
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const isAnalyst = user?.role === 'RIB_ANALYST'
+  const scopeLabel = scope === 'mine' && isInvestigator ? 'assigned to you' : 'across the RIB unit'
 
   return (
     <div className="space-y-6">
@@ -226,11 +247,38 @@ export default function RIBCasesPage() {
 
       {/* Summary stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Active Cases"   value={counts?.active ?? '—'}      icon={FileText}     variant="warn"   sub="Open, investigating & prosecution" />
-        <StatCard label="In Prosecution" value={counts?.prosecution ?? '—'} icon={Clock}                          sub="With NPPA / courts" />
-        <StatCard label="Closed"         value={counts?.closed ?? '—'}      icon={CheckCircle2}                   sub="Resolved" />
-        <StatCard label="TOP SECRET"     value={counts?.topSecret ?? '—'}   icon={Lock}         variant="danger" sub="Cases — highest classification" />
+        <StatCard label="Active Cases"   value={counts?.active ?? '—'}      icon={FileText}     variant="warn"   sub="Open, investigating & prosecution"
+          description="Every case still being worked on — newly opened, under investigation, or already with the prosecutor. Closed cases are not included." />
+        <StatCard label="In Prosecution" value={counts?.prosecution ?? '—'} icon={Clock}                          sub="With NPPA / courts"
+          description="Cases where the investigation is finished and the file has gone to the prosecution or the courts. The decision now rests with them, not with your unit." />
+        <StatCard label="Closed"         value={counts?.closed ?? '—'}      icon={CheckCircle2}                   sub="Resolved"
+          description="Cases that have reached an ending — convicted, acquitted, withdrawn or closed for want of evidence. Closed does not mean a conviction was obtained." />
+        <StatCard label="TOP SECRET"     value={counts?.topSecret ?? '—'}   icon={Lock}         variant="danger" sub="Cases — highest classification"
+          description="Cases at the highest classification. You are shown the count because your clearance permits it; opening one is recorded against your name in the audit log." />
       </div>
+
+      {/* Scope — only investigators have a caseload of their own */}
+      {isInvestigator && (
+        <div className="flex items-center gap-2 flex-wrap">
+          {([['mine', 'My Cases'], ['unit', 'All RIB Cases']] as const).map(([v, label]) => (
+            <button
+              key={v}
+              onClick={() => { setScope(v); setPage(1) }}
+              className={clsx(
+                'text-[13px] font-semibold uppercase px-3 py-1 rounded-full border transition-colors',
+                scope === v
+                  ? 'bg-rib border-rib text-white'
+                  : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'
+              )}
+            >
+              {label}
+            </button>
+          ))}
+          <span className="text-[13px] text-slate-500">
+            Showing cases {scopeLabel}
+          </span>
+        </div>
+      )}
 
       {/* Search */}
       <div className="relative max-w-md">
@@ -288,6 +336,10 @@ export default function RIBCasesPage() {
           <FileText className="h-8 w-8 mx-auto mb-2 opacity-30" />
           {appliedSearch
             ? `No cases match "${appliedSearch}".`
+            : scope === 'mine' && isInvestigator
+            ? tab === 'active'
+              ? 'You have no active cases assigned to you.'
+              : 'No cases are assigned to you.'
             : tab === 'active'
             ? 'No active cases are visible at your clearance.'
             : 'No cases are visible at your clearance.'}

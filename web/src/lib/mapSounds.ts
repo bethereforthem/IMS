@@ -1,15 +1,17 @@
 'use client'
 
-export type MapSoundType = 'criminal' | 'sos' | 'suspect' | 'offline' | 'commander' | 'intrusion'
+// The Morse `sos` tone was removed with the officer-rescue subsystem (P08).
+// `offline` stays — it is the camera-node offline tone, not the agent one.
+export type MapSoundType = 'criminal' | 'suspect' | 'offline' | 'intrusion'
 
 // Higher number = more critical — intrusion is highest (security breach)
 const PRIORITY: Record<MapSoundType, number> = {
-  intrusion: 10, commander: 5, sos: 4, criminal: 3, suspect: 2, offline: 1,
+  intrusion: 10, criminal: 3, suspect: 2, offline: 1,
 }
 
 // Gap between pattern repetitions (ms)
 const REPEAT_GAP: Record<MapSoundType, number> = {
-  intrusion: 300, commander: 600, sos: 1500, criminal: 700, suspect: 1200, offline: 1500,
+  intrusion: 300, criminal: 700, suspect: 1200, offline: 1500,
 }
 
 // ── Singleton AudioContext ─────────────────────────────────────────────────
@@ -35,7 +37,7 @@ function playSingle(type: MapSoundType): number {
 
   if (type === 'intrusion') {
     // Fire-alarm klaxon: rapid alternating sawtooth 960Hz/800Hz, 3 pairs
-    // Highest priority — security breach, immediately distinct from commander klaxon
+    // Highest priority — a security breach, and audibly distinct from the rest
     let t = t0
     for (let pair = 0; pair < 3; pair++) {
       for (const freq of [960, 800]) {
@@ -55,27 +57,6 @@ function playSingle(type: MapSoundType): number {
     return Math.ceil((t - t0) * 1000) + 40
   }
 
-  if (type === 'commander') {
-    // High-authority klaxon: alternating sawtooth 1400 Hz / 900 Hz, 4 rapid pairs
-    // Immediately distinguishable from SOS Morse — loud authority alert
-    let t = t0
-    for (let pair = 0; pair < 4; pair++) {
-      for (const freq of [1400, 900]) {
-        const o = ac.createOscillator(), g = ac.createGain()
-        o.connect(g); g.connect(ac.destination)
-        o.type = 'sawtooth'
-        o.frequency.value = freq
-        g.gain.setValueAtTime(0, t)
-        g.gain.linearRampToValueAtTime(0.38, t + 0.02)
-        g.gain.linearRampToValueAtTime(0, t + 0.13)
-        o.start(t); o.stop(t + 0.15)
-        t += 0.16
-      }
-      t += 0.06 // brief inter-pair gap
-    }
-    return Math.ceil((t - t0) * 1000) + 50
-  }
-
   if (type === 'criminal') {
     // 3 rapid high-pitched square beeps — urgent alarm
     for (let i = 0; i < 3; i++) {
@@ -89,28 +70,6 @@ function playSingle(type: MapSoundType): number {
       o.start(t); o.stop(t + 0.14)
     }
     return 560
-  }
-
-  if (type === 'sos') {
-    // Morse SOS: · · · — — — · · ·
-    const dot = 0.10, dash = 0.22, gap = 0.12, wg = 0.28
-    const seq: [number, number][] = [
-      [dot, gap], [dot, gap], [dot, wg],
-      [dash, gap], [dash, gap], [dash, wg],
-      [dot, gap], [dot, gap], [dot, 0],
-    ]
-    let t = t0
-    for (const [dur, pause] of seq) {
-      const o = ac.createOscillator(), g = ac.createGain()
-      o.connect(g); g.connect(ac.destination)
-      o.type = 'sine'; o.frequency.value = 660
-      g.gain.setValueAtTime(0, t)
-      g.gain.linearRampToValueAtTime(0.45, t + 0.01)
-      g.gain.linearRampToValueAtTime(0, t + dur - 0.01)
-      o.start(t); o.stop(t + dur)
-      t += dur + pause
-    }
-    return 2600
   }
 
   if (type === 'suspect') {

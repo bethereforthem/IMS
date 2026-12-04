@@ -1,0 +1,62 @@
+{
+  "task": "C_escalation_risk",
+  "question": "Will a community-reported subject's report escalate into formal action?",
+  "generated_at": "2026-08-31T07:11:30.504609+00:00",
+  "snapshot": {
+    "snapshot": "20260831_9a00298a46e9",
+    "created_at": "2026-08-31T05:38:01.936674+00:00",
+    "config_hash": "9a00298a46e9",
+    "total_rows": 495,
+    "row_counts": {
+      "community_threat_records": 40,
+      "intelligence_events": 72,
+      "cases": 51,
+      "case_suspects": 75,
+      "suspects": 99,
+      "corrections_records": 36,
+      "alerts": 122,
+      "ai_prediction_feedback": 0
+    }
+  },
+  "config_hash": "b6c6a5f5a70f",
+  "seed": 20260831,
+  "diagnostics": {
+    "reports": 40,
+    "candidate_labels": {
+      "escalated_flag": {
+        "definition": "community_threat_records.escalated is true",
+        "positives": 0,
+        "n": 40
+      },
+      "case_opened": {
+        "definition": "the report was linked to a formal case (case_id set)",
+        "positives": 0,
+        "n": 40
+      },
+      "status_advanced": {
+        "definition": "status moved beyond REPORTED (UNDER_REVIEW, ESCALATED, ...)",
+        "positives": 0,
+        "n": 40,
+        "observed_statuses": {
+          "REPORTED": 40
+        }
+      },
+      "escalation_reason_recorded": {
+        "definition": "at least one escalation_reasons entry",
+        "positives": 0,
+        "n": 40
+      }
+    },
+    "min_positives_required": 20,
+    "usable_labels": [],
+    "error": "no escalation label has positives: the best of 4 candidate definitions yields 0 positives across 40 community reports (need >= 20). The register does not yet record what happened after a report was filed."
+  },
+  "decision": {
+    "ship": false,
+    "reasons": [
+      "no escalation label has positives: the best of 4 candidate definitions yields 0 positives across 40 community reports (need >= 20). The register does not yet record what happened after a report was filed."
+    ],
+    "what_would_change_this": "The register must record what happened AFTER a community report: whether a case was opened, whether the status moved beyond REPORTED, whether an escalation reason was logged. Until then this task has no outcome to learn and no outcome to be evaluated against. Roughly 20 escalated reports would make a first evaluation possible; that is a data-collection change, not a modelling one."
+  },
+  "harm_note": "Shipping an unvalidated escalation score would attach a risk number to a NAMED person on the strength of a neighbour's report, with no evidence it predicts anything. That number would be visible at a checkpoint. See ml/FAIRNESS.md."
+}

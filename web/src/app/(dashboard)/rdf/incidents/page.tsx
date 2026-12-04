@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
-import { fieldReportsApi, agentTrackingApi, type WebFieldReport, type ActiveAgent } from '@/lib/api'
+import { fieldReportsApi, type WebFieldReport } from '@/lib/api'
 import { supabase } from '@/lib/supabase'
 import { formatDistanceToNow, format } from 'date-fns'
 import {
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import type { BorderPost } from './_IncidentMap'
+import { Tooltip } from '@/components/shared/Tooltip'
 
 const RDFIncidentMap = dynamic(() => import('./_IncidentMap'), { ssr: false })
 
@@ -106,13 +107,13 @@ function IncidentModal({
             <AlertTriangle className="h-5 w-5 text-green-400 shrink-0" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[9px] font-bold text-green-400 tracking-widest uppercase">RDF Field Report</span>
-                <span className={clsx('text-[9px] font-bold border rounded px-1.5 py-0.5', PRIORITY_BORDER[report.priority], PRIORITY_TEXT[report.priority])}>
+                <span className="text-[11px] font-bold text-green-400 tracking-widest uppercase">RDF Field Report</span>
+                <span className={clsx('text-[11px] font-bold border rounded px-1.5 py-0.5', PRIORITY_BORDER[report.priority], PRIORITY_TEXT[report.priority])}>
                   {report.priority}
                 </span>
               </div>
               <h2 className="text-sm font-bold text-white leading-tight mt-0.5">{report.title}</h2>
-              <p className="text-[10px] text-slate-400 mt-0.5">
+              <p className="text-[12px] text-slate-400 mt-0.5">
                 {report.category} · {formatDistanceToNow(new Date(report.created_at), { addSuffix: true })}
               </p>
             </div>
@@ -123,26 +124,18 @@ function IncidentModal({
         </div>
 
         <div className="p-6 space-y-5">
-          {/* Status / tracking row */}
-          <div className="grid grid-cols-3 gap-3">
+          {/* Status row */}
+          <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border border-slate-800 bg-slate-800/50 px-3 py-2">
-              <p className="text-[9px] text-slate-500 uppercase font-semibold mb-0.5">Status</p>
-              <span className={clsx('text-[10px] font-bold px-1.5 py-0.5 rounded', STATUS_STYLE[report.status] ?? 'text-slate-400')}>
+              <p className="text-[11px] text-slate-500 uppercase font-semibold mb-0.5">Status</p>
+              <span className={clsx('text-[12px] font-bold px-1.5 py-0.5 rounded', STATUS_STYLE[report.status] ?? 'text-slate-400')}>
                 {report.status}
               </span>
             </div>
+            {/* The "GPS Tracking" tile — the officer's live session — was removed
+                with the subsystem in P08. */}
             <div className="rounded-lg border border-slate-800 bg-slate-800/50 px-3 py-2">
-              <p className="text-[9px] text-slate-500 uppercase font-semibold mb-0.5">GPS Tracking</p>
-              <p className="text-xs font-bold text-slate-300">
-                {report.tracking_session?.status === 'ACTIVE'
-                  ? '🟢 Live'
-                  : report.tracking_session?.status === 'PAUSED'
-                    ? '🟡 Paused'
-                    : '⚫ None'}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-800 bg-slate-800/50 px-3 py-2">
-              <p className="text-[9px] text-slate-500 uppercase font-semibold mb-0.5">Assigned To</p>
+              <p className="text-[11px] text-slate-500 uppercase font-semibold mb-0.5">Assigned To</p>
               <p className="text-xs font-semibold text-green-300">
                 {report.assigned_to?.length ? report.assigned_to.join(', ') : 'Unassigned'}
               </p>
@@ -154,7 +147,7 @@ function IncidentModal({
             <Users className="h-4 w-4 text-green-400 shrink-0" />
             <div>
               <p className="text-xs font-semibold text-white">{report.agent_name ?? 'Unknown Agent'}</p>
-              <p className="text-[10px] text-slate-400">
+              <p className="text-[12px] text-slate-400">
                 {report.agent_badge} · {report.agent_institution} · {report.agent_role?.replace(/_/g, ' ')}
               </p>
             </div>
@@ -162,7 +155,7 @@ function IncidentModal({
 
           {/* GPS coordinates */}
           {hasCoords && (
-            <div className="flex items-center gap-2 text-[11px] text-slate-400">
+            <div className="flex items-center gap-2 text-[13px] text-slate-400">
               <MapPin className="h-3 w-3 text-green-400" />
               <span>
                 {Number(report.location_lat).toFixed(5)}, {Number(report.location_lng).toFixed(5)}
@@ -172,14 +165,14 @@ function IncidentModal({
           )}
 
           {/* Incident date */}
-          <div className="flex items-center gap-2 text-[11px] text-slate-400">
+          <div className="flex items-center gap-2 text-[13px] text-slate-400">
             <Clock className="h-3 w-3" />
             <span>Incident: {format(new Date(report.incident_date), 'dd MMM yyyy HH:mm')}</span>
           </div>
 
           {/* Description */}
           <div>
-            <p className="text-[10px] text-slate-500 uppercase font-semibold mb-2">Description</p>
+            <p className="text-[12px] text-slate-500 uppercase font-semibold mb-2">Description</p>
             <p className="text-sm text-slate-200 leading-relaxed whitespace-pre-wrap">
               {report.description}
             </p>
@@ -188,7 +181,7 @@ function IncidentModal({
           {/* Notes */}
           {report.notes && (
             <div>
-              <p className="text-[10px] text-slate-500 uppercase font-semibold mb-2">Field Notes</p>
+              <p className="text-[12px] text-slate-500 uppercase font-semibold mb-2">Field Notes</p>
               <p className="text-sm text-slate-300 leading-relaxed whitespace-pre-wrap italic">
                 {report.notes}
               </p>
@@ -198,13 +191,13 @@ function IncidentModal({
           {/* Media */}
           {report.media_urls && report.media_urls.length > 0 && (
             <div>
-              <p className="text-[10px] text-slate-500 uppercase font-semibold mb-2">
+              <p className="text-[12px] text-slate-500 uppercase font-semibold mb-2">
                 Attachments ({report.media_urls.length})
               </p>
               <div className="flex gap-2 flex-wrap">
                 {report.media_urls.map((url, i) => (
                   <a key={i} href={url} target="_blank" rel="noopener noreferrer"
-                    className="text-[10px] text-green-400 underline">
+                    className="text-[12px] text-green-400 underline">
                     Attachment {i + 1}
                   </a>
                 ))}
@@ -212,31 +205,8 @@ function IncidentModal({
             </div>
           )}
 
-          {/* Tracking session */}
-          {report.tracking_session && (
-            <>
-              <button
-                className="w-full flex items-center justify-between text-[11px] text-slate-400 py-1"
-                onClick={() => setShowHistory(h => !h)}
-              >
-                <span className="flex items-center gap-1">
-                  <Radio className="h-3 w-3" />
-                  Tracking session · {report.tracking_session.total_pings} GPS pings recorded
-                </span>
-                {showHistory ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </button>
-              {showHistory && (
-                <div className="rounded-lg border border-slate-700 bg-slate-800/40 px-4 py-3 space-y-1 text-[11px] text-slate-400">
-                  <p>Started: {format(new Date(report.tracking_session.started_at), 'dd MMM yyyy HH:mm')}</p>
-                  <p>Status: <span className={clsx('font-bold',
-                    report.tracking_session.status === 'ACTIVE' ? 'text-green-400' :
-                    report.tracking_session.status === 'PAUSED' ? 'text-amber-400' : 'text-slate-500'
-                  )}>{report.tracking_session.status}</span></p>
-                  <p>Total GPS pings: {report.tracking_session.total_pings}</p>
-                </div>
-              )}
-            </>
-          )}
+          {/* The expandable "tracking session · N GPS pings" panel was here.
+              Removed with the subsystem in P08. */}
 
           {/* ── Assignment panel ── */}
           <div className="border-t border-slate-800 pt-5">
@@ -299,41 +269,43 @@ function ReportRow({ report, onClick }: { report: WebFieldReport; onClick: () =>
   const hasCoords = report.location_lat != null && report.location_lng != null
 
   return (
-    <button
-      onClick={onClick}
-      className="w-full text-left rounded-xl border border-slate-800 bg-slate-900/70 p-4 hover:border-green-800 hover:bg-slate-900 transition-colors"
-    >
-      <div className="flex items-start gap-3">
-        <div className={clsx('w-1 self-stretch rounded-full shrink-0', {
-          'bg-red-500':    report.priority === 'CRITICAL',
-          'bg-orange-400': report.priority === 'HIGH',
-          'bg-amber-400':  report.priority === 'MEDIUM',
-          'bg-green-500':  report.priority === 'LOW',
-        })} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
-            <span className="text-sm font-semibold text-white truncate">{report.title}</span>
-            <span className={clsx('text-[9px] font-bold px-1.5 py-0.5 rounded', STATUS_STYLE[report.status] ?? 'bg-slate-700 text-slate-400')}>
-              {report.status}
-            </span>
-            {hasCoords && <MapPin className="h-3 w-3 text-green-400 shrink-0" />}
+    <Tooltip content={"One field report — what an officer saw and recorded on the ground. Open it for the full account, the location and who filed it."}>
+      <button
+        onClick={onClick}
+        className="w-full text-left rounded-xl border border-slate-800 bg-slate-900/70 p-4 hover:border-green-800 hover:bg-slate-900 transition-colors"
+      >
+        <div className="flex items-start gap-3">
+          <div className={clsx('w-1 self-stretch rounded-full shrink-0', {
+            'bg-red-500':    report.priority === 'CRITICAL',
+            'bg-orange-400': report.priority === 'HIGH',
+            'bg-amber-400':  report.priority === 'MEDIUM',
+            'bg-green-500':  report.priority === 'LOW',
+          })} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
+              <span className="text-sm font-semibold text-white truncate">{report.title}</span>
+              <span className={clsx('text-[11px] font-bold px-1.5 py-0.5 rounded', STATUS_STYLE[report.status] ?? 'bg-slate-700 text-slate-400')}>
+                {report.status}
+              </span>
+              {hasCoords && <MapPin className="h-3 w-3 text-green-400 shrink-0" />}
+            </div>
+            <p className="text-[13px] text-slate-400 mb-1">
+              {report.category} · {report.agent_name} ({report.agent_badge})
+            </p>
+            <p className="text-[13px] text-slate-500 line-clamp-1">{report.description}</p>
+            <p className="text-[12px] text-slate-600 mt-1">
+              {formatDistanceToNow(new Date(report.created_at), { addSuffix: true })}
+            </p>
           </div>
-          <p className="text-[11px] text-slate-400 mb-1">
-            {report.category} · {report.agent_name} ({report.agent_badge})
-          </p>
-          <p className="text-[11px] text-slate-500 line-clamp-1">{report.description}</p>
-          <p className="text-[10px] text-slate-600 mt-1">
-            {formatDistanceToNow(new Date(report.created_at), { addSuffix: true })}
-          </p>
+          <div className={clsx('text-[11px] font-bold border rounded px-1.5 py-0.5 shrink-0 mt-0.5',
+            PRIORITY_BORDER[report.priority] ?? '',
+            PRIORITY_TEXT[report.priority] ?? ''
+          )}>
+            {report.priority}
+          </div>
         </div>
-        <div className={clsx('text-[9px] font-bold border rounded px-1.5 py-0.5 shrink-0 mt-0.5',
-          PRIORITY_BORDER[report.priority] ?? '',
-          PRIORITY_TEXT[report.priority] ?? ''
-        )}>
-          {report.priority}
-        </div>
-      </div>
-    </button>
+      </button>
+    </Tooltip>
   )
 }
 
@@ -341,7 +313,6 @@ function ReportRow({ report, onClick }: { report: WebFieldReport; onClick: () =>
 
 export default function RDFIncidentsPage() {
   const [reports, setReports]       = useState<WebFieldReport[]>([])
-  const [agents, setAgents]         = useState<ActiveAgent[]>([])
   const [selected, setSelected]     = useState<WebFieldReport | null>(null)
   const [loading, setLoading]       = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -351,19 +322,14 @@ export default function RDFIncidentsPage() {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true); else setRefreshing(true)
 
-    const [rRes, aRes] = await Promise.allSettled([
+    const [rRes] = await Promise.allSettled([
       fieldReportsApi.list({ limit: 100 }),
-      agentTrackingApi.getActiveAgents(),
     ])
 
     if (rRes.status === 'fulfilled') {
       // Show only RDF-originating reports
       const all = rRes.value.data?.reports ?? []
       setReports(all.filter(r => r.agent_institution === 'RDF'))
-    }
-    if (aRes.status === 'fulfilled') {
-      const all = aRes.value.data?.agents ?? []
-      setAgents(all.filter(a => a.agent_institution === 'RDF'))
     }
 
     setLoading(false)
@@ -372,14 +338,13 @@ export default function RDFIncidentsPage() {
 
   useEffect(() => { load() }, [load])
 
-  // Supabase Realtime — instant updates on new/changed reports and GPS pings,
-  // matching the NISS incidents pattern exactly.
+  // Supabase Realtime — instant updates on new and changed reports, matching the
+  // NISS incidents pattern. The agent_location_pings subscription went with P08.
   useEffect(() => {
     const ch = supabase
       .channel('rdf-incidents-realtime')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'field_reports' }, () => load(true))
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'field_reports' }, () => load(true))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'agent_location_pings' }, () => load(true))
       .subscribe()
     return () => { supabase.removeChannel(ch) }
   }, [load])
@@ -393,7 +358,7 @@ export default function RDFIncidentsPage() {
   const reportsWithCoords = displayed.filter(r => r.location_lat != null && r.location_lng != null)
   const openCount     = reports.filter(r => r.status === 'OPEN').length
   const criticalCount = reports.filter(r => r.priority === 'CRITICAL').length
-  const activeAgents  = agents.filter(a => a.session_status === 'ACTIVE').length
+  const assignedCount = reports.filter(r => r.status === 'ASSIGNED').length
 
   return (
     <div className="space-y-4">
@@ -435,7 +400,7 @@ export default function RDFIncidentsPage() {
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-green-800 bg-green-900/20 px-3 py-1.5">
           <Radio className="h-3 w-3 text-green-400" />
-          <span className="text-xs text-green-300 font-semibold">{activeAgents} Tracking</span>
+          <span className="text-xs text-green-300 font-semibold">{assignedCount} Assigned</span>
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/50 px-3 py-1.5">
           <MapPin className="h-3 w-3 text-green-400" />
@@ -459,7 +424,6 @@ export default function RDFIncidentsPage() {
         )}
         <RDFIncidentMap
           reports={reportsWithCoords}
-          agents={agents}
           borderPosts={BORDER_POSTS}
           onSelectReport={r => setSelected(r)}
         />

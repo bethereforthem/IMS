@@ -4,6 +4,7 @@ import { X, Shield, Loader2, User, Building2, Gavel, Users, Plus, Trash2 } from 
 import { correctionsApi, apiErrorMessage } from '@/lib/api'
 import { useFacilities } from '@/hooks/useFacilities'
 import { format } from 'date-fns'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
 
 interface VisitorEntry {
   id: string
@@ -64,6 +65,7 @@ const CUSTODY_STATUS_OPTIONS: { value: string; label: string }[] = [
 ]
 
 export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
+  const confirm = useConfirm()
   const [activeTab, setActiveTab] = useState<Tab>('personal')
   const { facilities } = useFacilities()
   const [loading, setLoading] = useState(true)
@@ -208,11 +210,13 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
   async function handleSave() {
     // An escape is a cross-institutional broadcast, not an ordinary field edit.
     if (form.custody_status === 'ESCAPED' && initialStatus !== 'ESCAPED') {
-      const ok = window.confirm(
-        `Mark ${identity.full_name || 'this inmate'} as ESCAPED?\n\n` +
-        'This records the escape on the custody record and immediately raises a ' +
-        'CRITICAL alert to RCS, RNP, NISS and RDF.'
-      )
+      const ok = await confirm({
+        title: `Mark ${identity.full_name || 'this inmate'} as ESCAPED?`,
+        message: 'This records the escape on the custody record and immediately raises '
+          + 'a CRITICAL alert to RCS, RNP, NISS and RDF.',
+        confirmLabel: 'Mark as escaped',
+        tone: 'danger',
+      })
       if (!ok) return
     }
 
@@ -290,7 +294,7 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                 {loading ? 'Loading…' : identity.full_name || 'Inmate Record'}
               </h2>
               {!loading && identity.ims_reference && (
-                <p className="text-[10px] font-mono text-amber-400/70 mt-0.5">
+                <p className="text-[12px] font-mono text-amber-400/70 mt-0.5">
                   {identity.ims_reference} · {identity.suspect_status}
                 </p>
               )}
@@ -315,7 +319,7 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                 <Icon className="h-3.5 w-3.5" />
                 {tab.label}
                 {tab.id === 'visitors' && visitors.length > 0 && (
-                  <span className="ml-1 rounded-full bg-amber-800 text-amber-200 text-[9px] px-1.5 py-0.5 font-bold">
+                  <span className="ml-1 rounded-full bg-amber-800 text-amber-200 text-[11px] px-1.5 py-0.5 font-bold">
                     {visitors.length}
                   </span>
                 )}
@@ -343,11 +347,11 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                     </div>
                   )}
 
-                  {/* Identity comes from the linked IMS suspect record and is
+                  {/* Identity comes from the linked Sentinel suspect record and is
                       not editable here — the custody record does not own it. */}
                   <div className="rounded-lg border border-slate-800 bg-slate-800/40 p-3 space-y-2">
-                    <p className="text-[10px] uppercase font-semibold text-slate-500">
-                      IMS Suspect Record — read only
+                    <p className="text-[12px] uppercase font-semibold text-slate-500">
+                      Sentinel Suspect Record — read only
                     </p>
                     <div className="grid grid-cols-2 gap-3 text-xs">
                       <div>
@@ -355,7 +359,7 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                         <span className="text-white font-medium">{identity.full_name || '—'}</span>
                       </div>
                       <div>
-                        <span className="text-slate-500">IMS reference: </span>
+                        <span className="text-slate-500">File reference: </span>
                         <span className="font-mono text-amber-400">{identity.ims_reference || '—'}</span>
                       </div>
                       <div>
@@ -727,7 +731,7 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                     <div className="rounded-xl border border-slate-800 overflow-hidden">
                       <table className="w-full text-left">
                         <thead>
-                          <tr className="text-[10px] uppercase text-slate-500 border-b border-slate-800 bg-slate-800/50">
+                          <tr className="text-[12px] uppercase text-slate-500 border-b border-slate-800 bg-slate-800/50">
                             <th className="px-3 py-2 font-semibold">Visitor</th>
                             <th className="px-3 py-2 font-semibold">Relationship</th>
                             <th className="px-3 py-2 font-semibold">Date</th>
@@ -742,8 +746,8 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                             <tr key={v.id} className="border-b border-slate-800/50 text-xs hover:bg-slate-800/20 group">
                               <td className="px-3 py-2.5">
                                 <p className="text-white font-medium">{v.visitor_name}</p>
-                                {v.national_id && <p className="text-[10px] text-slate-500">{v.national_id}</p>}
-                                {v.phone && <p className="text-[10px] text-slate-500">{v.phone}</p>}
+                                {v.national_id && <p className="text-[12px] text-slate-500">{v.national_id}</p>}
+                                {v.phone && <p className="text-[12px] text-slate-500">{v.phone}</p>}
                               </td>
                               <td className="px-3 py-2.5 text-slate-300">{v.relationship || '—'}</td>
                               <td className="px-3 py-2.5 text-slate-300 whitespace-nowrap">
@@ -769,7 +773,7 @@ export function InmateDetailModal({ correctionId, onClose, onSuccess }: Props) {
                     </div>
                   )}
 
-                  <p className="text-[10px] text-slate-600">
+                  <p className="text-[12px] text-slate-600">
                     Changes to the visitor log are saved when you click Save Changes.
                   </p>
                 </div>

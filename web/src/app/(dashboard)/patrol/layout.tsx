@@ -2,17 +2,12 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardShell, NavItem } from '@/components/shared/DashboardShell'
-import { LayoutDashboard, Search, AlertTriangle, Activity, UserX } from 'lucide-react'
+import { DashboardShell } from '@/components/shared/DashboardShell'
+import { buildNav } from '@/lib/nav'
 
-const nav: NavItem[] = [
-  { label: 'Dashboard',        href: '/patrol',          icon: LayoutDashboard },
-  { label: 'NID / Face Check', href: '/patrol/check',    icon: Search },
-  { label: 'Report Person',    href: '/patrol/report',   icon: UserX },
-  { label: 'Alerts',           href: '/patrol/alerts',   icon: AlertTriangle },
-  { label: 'My Reports',       href: '/patrol/activity', icon: Activity },
-]
-
+// The nav is built by lib/nav.ts for every institution, so this layout only has
+// to say who may be here and what the sidebar is called. See that file for why
+// the entries are identical across services.
 const ALLOWED_ROLES = ['VILLAGE_LEADER']
 
 export default function PatrolLayout({ children }: { children: React.ReactNode }) {
@@ -28,7 +23,9 @@ export default function PatrolLayout({ children }: { children: React.ReactNode }
   if (loading || !user) return null
 
   return (
-    <DashboardShell nav={nav} institutionLabel="Village Leader Portal">
+    <DashboardShell
+      nav={buildNav({ role: user.role, base: '/patrol' })}
+    >
       {children}
     </DashboardShell>
   )

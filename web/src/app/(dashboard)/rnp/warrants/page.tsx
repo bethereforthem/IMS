@@ -6,6 +6,7 @@ import { warrantsApi } from '@/lib/api'
 import { FileText, AlertTriangle, Clock, XCircle } from 'lucide-react'
 import { format, differenceInDays, isPast } from 'date-fns'
 import clsx from 'clsx'
+import { InfoDot, Tooltip } from '@/components/shared/Tooltip'
 
 type PriorityFilter = 'ALL' | 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 type StatusFilter = 'ALL' | 'ACTIVE' | 'EXPIRED'
@@ -18,6 +19,16 @@ const PRIORITY_BADGE: Record<string, string> = {
   HIGH: 'bg-amber-950 text-amber-400',
   MEDIUM: 'bg-yellow-950 text-yellow-400',
   LOW: 'bg-slate-800 text-slate-400',
+}
+
+// Priority is set by the issuing court, not by this service, and it says how
+// quickly the warrant should be executed — not how serious the alleged offence
+// is. Those two are routinely confused, so the badge says which it means.
+const PRIORITY_DESC: Record<string, string> = {
+  CRITICAL: 'The court asked for this to be executed immediately, usually because the person is violent or likely to flee.',
+  HIGH:     'To be executed ahead of routine warrants, but without dropping what you are doing.',
+  MEDIUM:   'Execute in the ordinary course of work.',
+  LOW:      'No urgency attached. Execute when the opportunity arises.',
 }
 
 interface WarrantRow {
@@ -145,7 +156,14 @@ export default function WarrantsPage() {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">Active Warrants</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-white">Active Warrants</h1>
+            <InfoDot
+              side="bottom"
+              label="What this page shows"
+              content="Court-issued authorities to arrest a named person. A warrant is a legal instrument with a date on it — once it expires it authorises nothing, and acting on an expired warrant is acting without one. Rest on a priority badge to see how urgently the court wanted it executed."
+            />
+          </div>
           <p className="text-sm text-slate-400 mt-0.5">{user?.full_name} · {user?.role?.replace('_', ' ')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-800 px-3 py-1.5 rounded-lg">
@@ -156,10 +174,14 @@ export default function WarrantsPage() {
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Active Warrants" value={activeCount} icon={FileText} variant="warn" />
-        <StatCard label="Critical Priority" value={criticalCount} icon={AlertTriangle} variant="danger" sub="Immediate action" />
-        <StatCard label="Expiring Soon" value={expiringSoonCount} icon={Clock} variant="warn" sub="Within 30 days" />
-        <StatCard label="Expired" value={expiredCount} icon={XCircle} variant="default" sub="Requires renewal" />
+        <StatCard label="Total Active Warrants" value={activeCount} icon={FileText} variant="warn"
+          description="Warrants issued by a court that are still in force. Each one is a standing legal authority to act against a named person." />
+        <StatCard label="Critical Priority" value={criticalCount} icon={AlertTriangle} variant="danger" sub="Immediate action"
+          description="Warrants the issuing court marked for immediate execution, usually for a violent or flight-risk subject." />
+        <StatCard label="Expiring Soon" value={expiringSoonCount} icon={Clock} variant="warn" sub="Within 30 days"
+          description="Warrants that lapse within thirty days. If a warrant is still needed it must be renewed before that date, or the authority to act on it ends." />
+        <StatCard label="Expired" value={expiredCount} icon={XCircle} variant="default" sub="Requires renewal"
+          description="Warrants that have passed their date and no longer authorise anything. Acting on an expired warrant is acting without a warrant." />
       </div>
 
       {/* Filters */}
@@ -252,7 +274,7 @@ export default function WarrantsPage() {
                       {w.reference}
                       {/* warrant_type is a real NOT NULL column (ARREST /
                           SEARCH / EXTRADITION) that nothing surfaced before. */}
-                      <span className="block text-[10px] font-sans text-slate-500">{w.warrant_type}</span>
+                      <span className="block text-[12px] font-sans text-slate-500">{w.warrant_type}</span>
                     </td>
                     <td className="py-2.5 text-slate-200 font-medium whitespace-nowrap">{w.suspect}</td>
                     <td className="py-2.5 text-slate-400">{w.charge}</td>
@@ -269,23 +291,26 @@ export default function WarrantsPage() {
                         ? <span className="text-slate-600 italic">No expiry</span>
                         : formatDate(w.expires)}
                       {expiringSoon && daysUntil(w.expires) !== null && (
-                        <span className="ml-1 text-[10px] text-amber-400">
+                        <span className="ml-1 text-[12px] text-amber-400">
                           ({daysUntil(w.expires)}d)
                         </span>
                       )}
-                      {expired && <span className="ml-1 text-[10px] text-red-400">(exp.)</span>}
+                      {expired && <span className="ml-1 text-[12px] text-red-400">(exp.)</span>}
+                    </td>
+                    <td className="py-2.5">
+                      <Tooltip content={PRIORITY_DESC[w.priority]
+                        ?? 'The issuing court set no urgency for this warrant.'}>
+                        <span className={clsx(
+                          'text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help',
+                          PRIORITY_BADGE[w.priority] ?? 'bg-slate-800 text-slate-400'
+                        )}>
+                          {w.priority}
+                        </span>
+                      </Tooltip>
                     </td>
                     <td className="py-2.5">
                       <span className={clsx(
-                        'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
-                        PRIORITY_BADGE[w.priority] ?? 'bg-slate-800 text-slate-400'
-                      )}>
-                        {w.priority}
-                      </span>
-                    </td>
-                    <td className="py-2.5">
-                      <span className={clsx(
-                        'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
+                        'text-[12px] font-bold uppercase px-1.5 py-0.5 rounded',
                         w.status === 'ACTIVE'
                           ? 'bg-green-950 text-green-400'
                           : 'bg-slate-800 text-slate-400'

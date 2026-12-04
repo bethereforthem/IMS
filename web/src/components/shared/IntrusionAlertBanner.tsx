@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { adminPortalApi, type SecurityIncident } from '@/lib/api'
+import { AsyncButton } from './AsyncButton'
 import { alarmManager } from '@/lib/mapSounds'
 
 const SEVERITY_LABEL: Record<string, string> = {
@@ -102,7 +103,7 @@ export function IntrusionAlertBanner() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
           <span style={{ fontSize: '22px' }}>🚨</span>
           <div style={{ flex: 1 }}>
-            <div style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase' }}>
+            <div style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase' }}>
               Intrusion Detection System
             </div>
             <div style={{ color: '#ffffff', fontSize: '14px', fontWeight: 700 }}>
@@ -113,7 +114,7 @@ export function IntrusionAlertBanner() {
             onClick={() => alarmManager.silence()}
             style={{
               background: '#450a0a', color: '#fca5a5', border: '1px solid #ef4444',
-              borderRadius: '4px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer',
+              borderRadius: '4px', padding: '4px 10px', fontSize: '13px', cursor: 'pointer',
             }}
           >
             Silence
@@ -139,37 +140,38 @@ export function IntrusionAlertBanner() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '2px' }}>
                   <span style={{
                     background: incident.severity === 'CRITICAL' ? '#ef4444' : incident.severity === 'HIGH' ? '#f97316' : '#f59e0b',
-                    color: '#fff', fontSize: '9px', fontWeight: 900,
+                    color: '#fff', fontSize: '11px', fontWeight: 900,
                     padding: '1px 5px', borderRadius: '3px', letterSpacing: '0.5px',
                   }}>
                     {SEVERITY_LABEL[incident.severity] ?? incident.severity}
                   </span>
-                  <span style={{ color: '#fca5a5', fontSize: '11px', fontWeight: 700 }}>
+                  <span style={{ color: '#fca5a5', fontSize: '13px', fontWeight: 700 }}>
                     {TYPE_LABEL[incident.incident_type] ?? incident.incident_type}
                   </span>
                 </div>
-                <div style={{ color: '#fecaca', fontSize: '11px', lineHeight: 1.4, marginBottom: '2px' }}>
+                <div style={{ color: '#fecaca', fontSize: '13px', lineHeight: 1.4, marginBottom: '2px' }}>
                   {incident.description}
                 </div>
-                <div style={{ color: '#f87171', fontSize: '10px' }}>
+                <div style={{ color: '#f87171', fontSize: '12px' }}>
                   {incident.badge_number} · {incident.institution} · {incident.ip_address ?? 'unknown IP'}
                   {incident.country_name ? ` · ${incident.country_name}` : ''}
                 </div>
               </div>
-              <button
+              <AsyncButton
                 onClick={() => handleResolve(incident.id)}
+                busyLabel="Resolving…"
                 style={{
                   background: '#065f46', color: '#6ee7b7', border: '1px solid #10b981',
-                  borderRadius: '4px', padding: '4px 10px', fontSize: '11px', cursor: 'pointer',
+                  borderRadius: '4px', padding: '4px 10px', fontSize: '13px', cursor: 'pointer',
                   whiteSpace: 'nowrap', flexShrink: 0,
                 }}
               >
                 Resolve
-              </button>
+              </AsyncButton>
             </div>
           ))}
           {visible.length > 5 && (
-            <div style={{ color: '#fca5a5', fontSize: '11px', textAlign: 'center', paddingTop: '4px' }}>
+            <div style={{ color: '#fca5a5', fontSize: '13px', textAlign: 'center', paddingTop: '4px' }}>
               +{visible.length - 5} more incidents — open Security page to view all
             </div>
           )}

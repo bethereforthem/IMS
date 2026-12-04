@@ -80,6 +80,26 @@ const ENUM_OF = {
   'alerts.source_tag': 'source_tag',
   'users.institution': 'institution_type',
   'users.role': 'user_role',
+  // National register (national_register_migration.sql). The tables and enum
+  // values themselves are discovered automatically — every database/*.sql file
+  // is parsed above — but enum-literal checking is opt-in per column, so a
+  // typo'd status would otherwise pass unnoticed.
+  'service_desertions.status': 'desertion_status',
+  'service_desertions.institution': 'institution_type',
+  'service_desertions.clearance_level': 'clearance_level',
+  'transit_records.status': 'transit_status',
+  'transit_records.institution': 'institution_type',
+  'transit_records.clearance_level': 'clearance_level',
+  'convocation_records.status': 'convocation_status',
+  'convocation_records.institution': 'institution_type',
+  'convocation_records.clearance_level': 'clearance_level',
+  'person_media.media_type': 'person_media_type',
+  'person_media.capture_source': 'media_capture_source',
+  'person_media.clearance_level': 'clearance_level',
+  // Community threat register (community_register_migration.sql, P07).
+  'community_threat_records.status': 'community_threat_status',
+  'community_threat_records.institution': 'institution_type',
+  'community_threat_records.clearance_level': 'clearance_level',
 }
 
 // extract top-level keys of the object literal starting at `open` (index of '{')

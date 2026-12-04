@@ -1,7 +1,10 @@
 'use client'
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
-import Cookies from 'js-cookie'
+import { dashboardRouteForRole } from '@/lib/rbac'
 import { authApi } from '@/lib/api'
+import {
+  setSessionCookies, clearSessionCookies, getAccessToken,
+} from '@/lib/session'
 import type { AuthUser, Institution, UserRole } from '@/types'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -47,13 +50,16 @@ export function useAuthState(): AuthState {
 
   // Hydrate from cookie on mount
   useEffect(() => {
-    const token = Cookies.get('ims_access_token')
+    const token = getAccessToken()
     if (token) {
       const parsed = parseJwt(token)
       if (parsed && parsed.exp * 1000 > Date.now()) {
         setUser(parsed)
       } else {
-        Cookies.remove('ims_access_token')
+        // Both go: an access token this stale leaves a refresh token that the
+        // interceptor would present and, on rejection, bounce the operator to
+        // /login from wherever they were.
+        clearSessionCookies()
       }
     }
     setLoading(false)
@@ -66,17 +72,7 @@ export function useAuthState(): AuthState {
    */
   const login = useCallback(
     (access_token: string, refresh_token: string, userPayload: AuthUser) => {
-      const isHttps = typeof window !== 'undefined' && window.location.protocol === 'https:'
-      Cookies.set('ims_access_token', access_token, {
-        secure: isHttps,
-        sameSite: 'lax',
-        expires: 1,
-      })
-      Cookies.set('ims_refresh_token', refresh_token, {
-        secure: isHttps,
-        sameSite: 'lax',
-        expires: 7,
-      })
+      setSessionCookies(access_token, refresh_token)
       setUser(userPayload)
     },
     []
@@ -84,8 +80,7 @@ export function useAuthState(): AuthState {
 
   const logout = useCallback(async () => {
     try { await authApi.logout() } catch { /* ignore */ }
-    Cookies.remove('ims_access_token')
-    Cookies.remove('ims_refresh_token')
+    clearSessionCookies()
     setUser(null)
     window.location.href = '/login'
   }, [])
@@ -95,26 +90,16 @@ export function useAuthState(): AuthState {
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
-export function institutionColor(institution: Institution): string {
-  const map: Record<Institution, string> = {
-    NISS:   'niss',
-    RNP:    'rnp',
-    RIB:    'rib',
-    RDF:    'rdf',
-    RCS:    'rcs',
-    VILLAGE_LEADER: 'patrol',
-    SYSTEM: 'brand',
-  }
-  return map[institution] ?? 'brand'
-}
-
+/**
+ * Where a role lands after signing in.
+ *
+ * <p>Delegates to {@link dashboardRouteForRole} rather than repeating the mapping.
+ * This used to be a second copy of it, and the two silently stopped agreeing the
+ * moment a role was added: the login page pushed the new role's users to the
+ * fallback — back to `/login` — so they authenticated successfully and then
+ * bounced straight to the sign-in screen, which reads as "login does not work".
+ * One map, one place to change.
+ */
 export function dashboardRoute(role: UserRole): string {
-  if (role === 'SYSTEM_ADMIN') return '/admin'
-  if (role.startsWith('NISS') || role === 'SIEM_ANALYST') return '/niss'
-  if (role.startsWith('RNP')) return '/rnp'
-  if (role.startsWith('RIB')) return '/rib'
-  if (role.startsWith('RDF')) return '/rdf'
-  if (role.startsWith('RCS')) return '/rcs'
-  if (role === 'VILLAGE_LEADER') return '/patrol'
-  return '/login'
+  return dashboardRouteForRole(role)
 }

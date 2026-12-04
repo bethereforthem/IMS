@@ -12,7 +12,10 @@ import type { Alert, AlertSeverity } from '@/types'
 import {
   parseForwardedFrom, stripFwdPrefix, alertSourceInstitution,
   INST_STYLE, SEV_BORDER, SEV_BADGE,
+  describeAlertCard,
 } from '@/lib/alertUtils'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { useTranslation } from '@/components/shared/I18nProvider'
 
 type SeverityFilter = 'ALL' | AlertSeverity
 const SEVERITY_FILTERS: SeverityFilter[] = ['ALL', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW']
@@ -30,6 +33,7 @@ function SeverityIcon({ severity }: { severity: AlertSeverity }) {
 }
 
 export default function AlertsPage() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('ALL')
   const [unreadOnly,    setUnreadOnly]     = useState(false)
@@ -62,7 +66,7 @@ export default function AlertsPage() {
       setAllAlerts(prev => prev.map(a => (a.id === alertId ? { ...a, is_read: true } : a)))
     } catch (e: unknown) {
       setReadState(s => ({ ...s, [alertId]: false }))   // roll back
-      setError(apiErrorMessage(e, 'Could not mark that alert as read.'))
+      setError(apiErrorMessage(e, t('alerts.markFailed')))
     } finally {
       setMarkingId(null)
     }
@@ -89,7 +93,7 @@ export default function AlertsPage() {
       })
     }).catch((e: unknown) => {
       // A poll that fails every 30s used to do so completely silently.
-      setError(apiErrorMessage(e, 'Could not refresh alerts.'))
+      setError(apiErrorMessage(e, t('alerts.refreshFailed')))
     }).finally(() => setLoading(false))
   }, [])
 
@@ -136,22 +140,26 @@ export default function AlertsPage() {
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-800 px-3 py-1.5 rounded-lg">
           <div className="h-1.5 w-1.5 rounded-full bg-rnp animate-pulse" />
-          RNP Operations · live 30s
+          RNP Operations · {t('alerts.live')}
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Alerts"    value={totalCount}    icon={Bell}          variant="default" />
-        <StatCard label="Critical"        value={criticalCount} icon={XCircle}       variant="danger"  sub="Immediate response" />
-        <StatCard label="Unread"          value={unreadCount}   icon={AlertTriangle} variant="warn"    sub="Pending review" />
-        <StatCard label="Action Required" value={actionCount}   icon={Zap}           variant="danger"  sub="Needs response" />
+        <StatCard label={t('alerts.total')}    value={totalCount}    icon={Bell}          variant="default"
+          description={t('alerts.descTotal')} />
+        <StatCard label={t('alerts.critical')}        value={criticalCount} icon={XCircle}       variant="danger"  sub={t('alerts.subImmediate')}
+          description={t('alerts.descCritical')} />
+        <StatCard label={t('alerts.unread')}          value={unreadCount}   icon={AlertTriangle} variant="warn"    sub={t('alerts.subPendingReview')}
+          description={t('alerts.descUnread')} />
+        <StatCard label={t('alerts.actionRequired')} value={actionCount}   icon={Zap}           variant="danger"  sub={t('alerts.subNeedsResponse')}
+          description={t('alerts.descAction')} />
       </div>
 
       {/* Forwarded notice */}
       {fwdCount > 0 && (
         <div className="rounded-xl border border-purple-800/40 bg-purple-950/10 px-4 py-3 flex items-center gap-2">
-          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
+          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">
             ↩ FORWARDED
           </span>
           <p className="text-xs text-slate-400">
@@ -180,8 +188,8 @@ export default function AlertsPage() {
         </div>
         <div className="flex gap-2 flex-wrap">
           {[
-            { label: 'Unread only',       active: unreadOnly, toggle: () => setUnreadOnly(v => !v), cls: 'border-rnp/50 bg-rnp/10 text-rnp' },
-            { label: 'Requires Action',   active: actionOnly, toggle: () => setActionOnly(v => !v), cls: 'border-amber-500/50 bg-amber-950/30 text-amber-400' },
+            { label: t('alerts.filterUnreadOnly'),       active: unreadOnly, toggle: () => setUnreadOnly(v => !v), cls: 'border-rnp/50 bg-rnp/10 text-rnp' },
+            { label: t('alerts.filterRequiresAction'),   active: actionOnly, toggle: () => setActionOnly(v => !v), cls: 'border-amber-500/50 bg-amber-950/30 text-amber-400' },
             { label: '↩ Forwarded Only',  active: forwarded,  toggle: () => setForwarded(v => !v), cls: 'border-purple-500/50 bg-purple-950/20 text-purple-400' },
           ].map(({ label, active, toggle, cls }) => (
             <button
@@ -210,14 +218,14 @@ export default function AlertsPage() {
       <div className="space-y-3">
         {loading && (
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-500" aria-busy="true">
-            Loading alerts…
+            {t('alerts.loading')}
           </div>
         )}
         {!loading && alerts.length === 0 && (
           <div className="rounded-xl border border-slate-800 bg-slate-900 p-8 text-center text-sm text-slate-500">
             {allAlerts.length === 0
-              ? 'No alerts have been raised for your institution.'
-              : 'No alerts match the current filters.'}
+              ? t('alerts.emptyNoneYours')
+              : t('alerts.emptyFiltered')}
           </div>
         )}
         {alerts.map(alert => {
@@ -227,76 +235,77 @@ export default function AlertsPage() {
           const cleanedTitle = stripFwdPrefix(alert.title)
 
           return (
-            <div
-              key={alert.id}
-              className={clsx(
-                'rounded-xl border border-slate-800 bg-slate-900 p-5 border-l-4 transition-opacity',
-                SEV_BORDER[alert.severity],
-                isRead && 'opacity-60'
-              )}
-            >
-              <div className="flex items-start gap-3">
-                <SeverityIcon severity={alert.severity} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className={clsx('text-sm font-bold', isRead ? 'text-slate-400' : 'text-white')}>
-                        {cleanedTitle}
-                      </h3>
-                      <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
-                        {alert.severity}
-                      </span>
-                      {/* Forwarded-from badge — most important for RNP */}
-                      {fwdFrom && srcInst && INST_STYLE[srcInst] && (
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
-                          ↩ FROM {INST_STYLE[srcInst].label}
+            <Tooltip key={alert.id} content={describeAlertCard(t, alert, isRead)}>
+              <div
+                className={clsx(
+                  'rounded-xl border border-slate-800 bg-slate-900 p-5 border-l-4 transition-opacity',
+                  SEV_BORDER[alert.severity],
+                  isRead && 'opacity-60'
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <SeverityIcon severity={alert.severity} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <h3 className={clsx('text-sm font-bold', isRead ? 'text-slate-400' : 'text-white')}>
+                          {cleanedTitle}
+                        </h3>
+                        <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
+                          {alert.severity}
                         </span>
-                      )}
-                      {!fwdFrom && srcInst && INST_STYLE[srcInst] && (
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
-                          {INST_STYLE[srcInst].label}
-                        </span>
-                      )}
-                      {alert.requires_action && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-950 text-amber-400">
-                          ACTION REQUIRED
-                        </span>
-                      )}
-                      {isRead && (
-                        <span className="text-[10px] text-slate-500 flex items-center gap-0.5">
-                          <CheckCheck className="h-3 w-3" /> Read
-                        </span>
+                        {/* Forwarded-from badge — most important for RNP */}
+                        {fwdFrom && srcInst && INST_STYLE[srcInst] && (
+                          <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
+                            ↩ FROM {INST_STYLE[srcInst].label}
+                          </span>
+                        )}
+                        {!fwdFrom && srcInst && INST_STYLE[srcInst] && (
+                          <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
+                            {INST_STYLE[srcInst].label}
+                          </span>
+                        )}
+                        {alert.requires_action && (
+                          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-950 text-amber-400">
+                            ACTION REQUIRED
+                          </span>
+                        )}
+                        {isRead && (
+                          <span className="text-[12px] text-slate-500 flex items-center gap-0.5">
+                            <CheckCheck className="h-3 w-3" /> Read
+                          </span>
+                        )}
+                      </div>
+                      {!isRead && (
+                        <button
+                          onClick={() => markRead(alert.id)}
+                          disabled={markingId === alert.id}
+                          className="text-[12px] text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded-md transition-colors shrink-0 disabled:opacity-50"
+                        >
+                          {markingId === alert.id ? 'Marking…' : t('alerts.markRead')}
+                        </button>
                       )}
                     </div>
-                    {!isRead && (
-                      <button
-                        onClick={() => markRead(alert.id)}
-                        disabled={markingId === alert.id}
-                        className="text-[10px] text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 px-2 py-1 rounded-md transition-colors shrink-0 disabled:opacity-50"
-                      >
-                        {markingId === alert.id ? 'Marking…' : 'Mark Read'}
-                      </button>
-                    )}
-                  </div>
 
-                  <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">{alert.message}</p>
+                    <p className="text-xs text-slate-400 mt-1.5 leading-relaxed">{alert.message}</p>
 
-                  <div className="flex items-center gap-3 mt-3 flex-wrap">
-                    <SourceTagBadge tag={alert.source_tag} />
-                    {alert.suspect_name && (
-                      <span className="text-xs text-slate-400">
-                        <span className="text-slate-500">Suspect:</span> {alert.suspect_name}
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1 text-[10px] text-slate-500 ml-auto">
-                      <span>{formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}</span>
-                      <span className="text-slate-700">·</span>
-                      <span>{format(new Date(alert.created_at), 'dd MMM yyyy HH:mm')}</span>
+                    <div className="flex items-center gap-3 mt-3 flex-wrap">
+                      <SourceTagBadge tag={alert.source_tag} />
+                      {alert.suspect_name && (
+                        <span className="text-xs text-slate-400">
+                          <span className="text-slate-500">Suspect:</span> {alert.suspect_name}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1 text-[12px] text-slate-500 ml-auto">
+                        <span>{formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}</span>
+                        <span className="text-slate-700">·</span>
+                        <span>{format(new Date(alert.created_at), 'dd MMM yyyy HH:mm')}</span>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </Tooltip>
           )
         })}
       </div>

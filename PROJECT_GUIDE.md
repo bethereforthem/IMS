@@ -1,4 +1,4 @@
-# Rwanda Criminal Intelligence Management System (IMS) v3.0
+# Sentinel — National Intelligence Platform v3.0
 ## Project Guide & Technical Reference
 
 ---
@@ -22,7 +22,7 @@
 
 ## 1. Introduction
 
-The Rwanda Criminal Intelligence Management System (IMS) version 3.0 is a unified, multi-institutional intelligence and identity verification platform built to modernize how Rwanda's security and justice institutions collect, share, and act on criminal intelligence.
+Sentinel version 3.0 is a unified, multi-institutional intelligence and identity verification platform built to modernize how Rwanda's security and justice institutions collect, share, and act on criminal intelligence.
 
 Rwanda operates with a network of six distinct security and law enforcement institutions — the Rwanda National Police (RNP), the Rwanda Investigation Bureau (RIB), the Rwanda Defence Force (RDF), the National Intelligence and Security Service (NISS), the Rwanda Correctional Service (RCS), and community-level forces (Irondo and Dasso). Historically, each institution maintained its own isolated records. IMS v3.0 replaces that siloed approach with a single, role-governed intelligence backbone that all six institutions access simultaneously, each within the boundary of their legal authority.
 
@@ -428,10 +428,18 @@ All testing uses the fictional sample database included in the system (`database
 
 | Role | Badge | Password | TOTP Secret |
 |---|---|---|---|
-| NISS Director | NISS-DIR-001 | IMS@Sample2026! | JBSWY3DPEHPK3PXP |
-| RNP Patrol | RNP-PAT-006 | IMS@Sample2026! | JBSWY3DPEHPK3PXP |
-| RDF Border | RDF-BRD-003 | IMS@Sample2026! | JBSWY3DPEHPK3PXP |
-| Irondo Patrol | IRO-PAT-001 | IMS@Sample2026! | JBSWY3DPEHPK3PXP |
+| System Admin | SYS-ADM-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+| NISS Director | NISS-DIR-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+| RNP Patrol | RNP-PAT-006 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+| RDF Border | RDF-BRD-003 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+| RIB Investigator | RIB-INV-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+
+The password is `Admin@IMS2026!`, not the `IMS@Sample2026!` in the seed SQL:
+`database/quick_fix_login.sql` reset every account's hash and is what the live
+Supabase project now holds. `node web/scripts/diagnose-login.js` reports each
+account's state and which known password its stored hash answers to;
+`node web/scripts/verify-auth.js` exercises the whole sign-in/refresh/sign-out
+flow against a running dev server.
 
 Add TOTP secret to Google Authenticator or Microsoft Authenticator to generate valid 6-digit codes.
 

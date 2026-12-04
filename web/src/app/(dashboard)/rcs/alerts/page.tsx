@@ -13,7 +13,10 @@ import type { Alert, AlertSeverity } from '@/types'
 import {
   parseForwardedFrom, stripFwdPrefix, alertSourceInstitution,
   INST_STYLE, SEV_BORDER, SEV_BADGE,
+  describeAlertCard,
 } from '@/lib/alertUtils'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { useTranslation } from '@/components/shared/I18nProvider'
 
 type SeverityFilter = 'ALL' | 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW'
 
@@ -33,6 +36,7 @@ function SeverityIcon({ severity, className }: { severity: AlertSeverity; classN
 }
 
 export default function RcsAlertsPage() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('ALL')
   const [unreadOnly, setUnreadOnly]         = useState(false)
@@ -65,7 +69,7 @@ export default function RcsAlertsPage() {
       setAllAlerts(fetched)
       setError(null)
     }).catch(err => {
-      setError(apiErrorMessage(err, 'Could not load alerts.'))
+      setError(apiErrorMessage(err, t('alerts.loadFailed')))
     }).finally(() => setLoading(false))
   }, [])
 
@@ -93,7 +97,7 @@ export default function RcsAlertsPage() {
       // Put it back — the operator must not be shown an acknowledgement that
       // never reached the database.
       setAllAlerts(prev => prev.map(a => (a.id === id ? { ...a, is_read: false } : a)))
-      setError(apiErrorMessage(err, 'Could not acknowledge the alert.'))
+      setError(apiErrorMessage(err, t('alerts.ackFailed')))
     } finally {
       setAcking(s => {
         const next = { ...s }
@@ -139,23 +143,27 @@ export default function RcsAlertsPage() {
       <div className="flex items-start justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-white">Custody Alerts</h1>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            <h1 className="text-xl font-bold text-white">{t('alerts.titleCustody')}</h1>
+            <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
           </div>
-          <p className="text-sm text-slate-400 mt-0.5">Rwanda Correctional Service — Security Alerts</p>
+          <p className="text-sm text-slate-400 mt-0.5">{t('alerts.subtitleRcs')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-800 px-3 py-1.5 rounded-lg">
           <div className="h-1.5 w-1.5 rounded-full bg-rcs animate-pulse" />
-          RCS Secure · live 30s
+          RCS Secure · {t('alerts.live')}
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Alerts"    value={totalCount}    icon={Bell}          variant="default" sub="All alert records" />
-        <StatCard label="Unread"          value={unreadCount}   icon={Bell}          variant="warn"    sub="Pending review" />
-        <StatCard label="Action Required" value={actionCount}   icon={AlertTriangle} variant="warn"    sub="Needs response" />
-        <StatCard label="Critical"        value={criticalCount} icon={Zap}           variant="danger"  sub="Highest priority" />
+        <StatCard label={t('alerts.total')}    value={totalCount}    icon={Bell}          variant="default" sub={t('alerts.subAllRecords')}
+          description={t('alerts.descTotal')} />
+        <StatCard label={t('alerts.unread')}          value={unreadCount}   icon={Bell}          variant="warn"    sub={t('alerts.subPendingReview')}
+          description={t('alerts.descUnread')} />
+        <StatCard label={t('alerts.actionRequired')} value={actionCount}   icon={AlertTriangle} variant="warn"    sub={t('alerts.subNeedsResponse')}
+          description={t('alerts.descAction')} />
+        <StatCard label={t('alerts.critical')}        value={criticalCount} icon={Zap}           variant="danger"  sub={t('alerts.subHighestPriority')}
+          description={t('alerts.descCritical')} />
       </div>
 
       {/* Filters */}
@@ -165,7 +173,7 @@ export default function RcsAlertsPage() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search title, message or suspect…"
+            placeholder={t('alerts.searchPlaceholder')}
             className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-rcs/50"
           />
         </div>
@@ -241,86 +249,87 @@ export default function RcsAlertsPage() {
           const fwdFrom      = parseForwardedFrom(a.title)
           const cleanedTitle = stripFwdPrefix(a.title)
           return (
-            <div
-              key={a.id}
-              className={clsx(
-                'rounded-xl border bg-slate-900 p-5 border-l-4 transition-colors',
-                SEV_BORDER[a.severity],
-                isRead ? 'border-slate-800 opacity-70' : 'border-slate-800'
-              )}
-            >
-              <div className="flex items-start gap-3">
-                <SeverityIcon severity={a.severity} className="mt-0.5" />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-start justify-between gap-3 flex-wrap">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="text-sm font-bold text-white">{cleanedTitle}</span>
-                      <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[a.severity])}>
-                        {a.severity}
-                      </span>
-                      {srcInst && INST_STYLE[srcInst] && (
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
-                          {fwdFrom ? `↩ FROM ${INST_STYLE[srcInst].label}` : INST_STYLE[srcInst].label}
+            <Tooltip key={a.id} content={describeAlertCard(t, a, isRead)}>
+              <div
+                className={clsx(
+                  'rounded-xl border bg-slate-900 p-5 border-l-4 transition-colors',
+                  SEV_BORDER[a.severity],
+                  isRead ? 'border-slate-800 opacity-70' : 'border-slate-800'
+                )}
+              >
+                <div className="flex items-start gap-3">
+                  <SeverityIcon severity={a.severity} className="mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-bold text-white">{cleanedTitle}</span>
+                        <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[a.severity])}>
+                          {a.severity}
+                        </span>
+                        {srcInst && INST_STYLE[srcInst] && (
+                          <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
+                            {fwdFrom ? `↩ FROM ${INST_STYLE[srcInst].label}` : INST_STYLE[srcInst].label}
+                          </span>
+                        )}
+                        {a.requires_action && (
+                          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-950 text-orange-400">
+                            Action Required
+                          </span>
+                        )}
+                      </div>
+                      {isRead ? (
+                        <span className="flex items-center gap-1 text-[12px] text-green-500 shrink-0">
+                          <Check className="h-3 w-3" /> Acknowledged
+                        </span>
+                      ) : canAcknowledge ? (
+                        <button
+                          onClick={() => acknowledge(a.id)}
+                          disabled={acking[a.id]}
+                          className="flex items-center gap-1 text-[12px] text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded px-2 py-1 transition-colors shrink-0 disabled:opacity-50"
+                        >
+                          {acking[a.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                          Acknowledge
+                        </button>
+                      ) : (
+                        <span className="text-[12px] text-slate-600 shrink-0">Unread</span>
+                      )}
+                    </div>
+                    <p className={clsx(
+                      'text-xs text-slate-400 mt-1.5 leading-relaxed whitespace-pre-wrap',
+                      !isExpanded && 'line-clamp-3'
+                    )}>
+                      {a.message}
+                    </p>
+                    {a.message.length > 180 && (
+                      <button
+                        onClick={() => setExpanded(s => ({ ...s, [a.id]: !isExpanded }))}
+                        className="text-[12px] text-rcs hover:underline mt-1"
+                      >
+                        {isExpanded ? 'Show less' : 'Show full detail'}
+                      </button>
+                    )}
+                    <div className="flex items-center gap-3 mt-2 flex-wrap">
+                      <SourceTagBadge tag={a.source_tag} />
+                      {a.suspect_name && (
+                        <span className="text-[12px] text-slate-500">
+                          Suspect: <span className="text-slate-400">{a.suspect_name}</span>
                         </span>
                       )}
-                      {a.requires_action && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-950 text-orange-400">
-                          Action Required
+                      <span className="text-[12px] text-slate-500">
+                        {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
+                        {' · '}
+                        {format(new Date(a.created_at), 'MMM dd HH:mm')}
+                      </span>
+                      {isRead && a.read_at && (
+                        <span className="text-[12px] text-slate-600">
+                          Acknowledged {format(new Date(a.read_at), 'MMM dd HH:mm')}
                         </span>
                       )}
                     </div>
-                    {isRead ? (
-                      <span className="flex items-center gap-1 text-[10px] text-green-500 shrink-0">
-                        <Check className="h-3 w-3" /> Acknowledged
-                      </span>
-                    ) : canAcknowledge ? (
-                      <button
-                        onClick={() => acknowledge(a.id)}
-                        disabled={acking[a.id]}
-                        className="flex items-center gap-1 text-[10px] text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded px-2 py-1 transition-colors shrink-0 disabled:opacity-50"
-                      >
-                        {acking[a.id] ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
-                        Acknowledge
-                      </button>
-                    ) : (
-                      <span className="text-[10px] text-slate-600 shrink-0">Unread</span>
-                    )}
-                  </div>
-                  <p className={clsx(
-                    'text-xs text-slate-400 mt-1.5 leading-relaxed whitespace-pre-wrap',
-                    !isExpanded && 'line-clamp-3'
-                  )}>
-                    {a.message}
-                  </p>
-                  {a.message.length > 180 && (
-                    <button
-                      onClick={() => setExpanded(s => ({ ...s, [a.id]: !isExpanded }))}
-                      className="text-[10px] text-rcs hover:underline mt-1"
-                    >
-                      {isExpanded ? 'Show less' : 'Show full detail'}
-                    </button>
-                  )}
-                  <div className="flex items-center gap-3 mt-2 flex-wrap">
-                    <SourceTagBadge tag={a.source_tag} />
-                    {a.suspect_name && (
-                      <span className="text-[10px] text-slate-500">
-                        Suspect: <span className="text-slate-400">{a.suspect_name}</span>
-                      </span>
-                    )}
-                    <span className="text-[10px] text-slate-500">
-                      {formatDistanceToNow(new Date(a.created_at), { addSuffix: true })}
-                      {' · '}
-                      {format(new Date(a.created_at), 'MMM dd HH:mm')}
-                    </span>
-                    {isRead && a.read_at && (
-                      <span className="text-[10px] text-slate-600">
-                        Acknowledged {format(new Date(a.read_at), 'MMM dd HH:mm')}
-                      </span>
-                    )}
                   </div>
                 </div>
               </div>
-            </div>
+            </Tooltip>
           )
         })}
       </div>

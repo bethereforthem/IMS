@@ -1,0 +1,198 @@
+spring:
+  application:
+    name: ims-backend
+
+  config:
+    # Load backend/.env when present so local runs need no exported environment.
+    # Optional by design: in production these arrive as real environment variables
+    # or container secrets and no .env file exists.
+    import: optional:file:./.env[.properties]
+
+  datasource:
+    # Supabase Postgres. `stringtype=unspecified` lets the server infer the target
+    # type for the custom enum columns (user_role, institution_type, clearance_level,
+    # case_status, ...) — without it every write to one of those columns fails with
+    # "column is of type user_role but expression is of type character varying".
+    url: ${IMS_DB_URL:}
+    username: ${IMS_DB_USERNAME:}
+    password: ${IMS_DB_PASSWORD:}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: ims-pool
+      # Supabase's transaction pooler caps connections; staying well under it keeps
+      # headroom for the migration scripts and the SQL editor.
+      maximum-pool-size: ${IMS_DB_POOL_MAX:10}
+      minimum-idle: 2
+      connection-timeout: 20000
+      idle-timeout: 300000
+      max-lifetime: 1200000
+      leak-detection-threshold: 60000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # The schema is owned by the SQL migrations in database/ and is already live.
+      # Hibernate must never alter it.
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        query:
+          in_clause_parameter_padding: true
+        format_sql: false
+    show-sql: false
+
+  jackson:
+    # The existing web and mobile clients speak snake_case throughout. Setting this
+    # globally makes that the default for every DTO rather than something each field
+    # has to remember to declare — a missed @JsonProperty produces a key the client
+    # silently reads as undefined, which is invisible until a screen renders blank.
+    property-naming-strategy: SNAKE_CASE
+    default-property-inclusion: always
+    serialization:
+      write-dates-as-timestamps: false
+      fail-on-empty-beans: false
+    deserialization:
+      fail-on-unknown-properties: false
+
+  mail:
+    host: ${SMTP_HOST:smtp.gmail.com}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USER:}
+    password: ${SMTP_PASS:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          # Per-operation, not per-conversation: a handshake is connect, EHLO,
+          # STARTTLS, EHLO, AUTH, so these do NOT bound the total. What bounds
+          # what the caller waits for is ims.mail.send-timeout; these only stop a
+          # background attempt hanging on a dead socket indefinitely.
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 30MB
+
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${IMS_PORT:8080}
+  # Deliberately NOT `framework`. Spring's ForwardedHeaderFilter rewrites
+  # getRemoteAddr() to the leftmost X-Forwarded-For entry and then strips the header —
+  # unconditionally, with no notion of which peers are allowed to make that claim. Any
+  # caller could therefore choose the IP its actions were audited under just by sending
+  # the header, and RequestContext never got to see the real socket to know better.
+  #
+  # With `none` the raw peer and headers reach RequestContext, which honours forwarding
+  # only from ims.security.trusted-proxies. Nothing here reconstructs absolute URLs from
+  # the request, so the forwarded host/proto handling is not otherwise needed.
+  forward-headers-strategy: none
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+  compression:
+    enabled: true
+    mime-types: application/json
+  shutdown: graceful
+
+ims:
+  jwt:
+    # MUST be byte-identical to web/.env.local JWT_SECRET, or every token already in
+    # circulation stops verifying and every operator is signed out at the cutover.
+    secret: ${JWT_SECRET:}
+    access-ttl: 8h
+    refresh-ttl: 7d
+    otp-step-ttl: 5m
+  security:
+    bcrypt-rounds: ${BCRYPT_ROUNDS:12}
+    session-cache-ttl: 15s
+    controls-cache-ttl: 60s
+    geo-lookup-enabled: ${IMS_GEO_LOOKUP:true}
+    # Who may speak for a client via X-Forwarded-For. Loopback only by default, which
+    # is the Next.js rewrite on the same host. A caller that is not on this list has
+    # its forwarded headers ignored and is recorded by socket address — otherwise
+    # anyone could choose the IP their actions are audited under.
+    # Comma-separated addresses or CIDR ranges, e.g. IMS_TRUSTED_PROXIES=10.0.0.0/8
+    trusted-proxies: ${IMS_TRUSTED_PROXIES:127.0.0.0/8,::1/128}
+  cors:
+    # Mobile clients only. The web app is same-origin via the Next.js rewrite.
+    allowed-origins: ${IMS_CORS_ORIGINS:}
+  geo:
+    nominatim-url: https://nominatim.openstreetmap.org
+    osrm-url: https://router.project-osrm.org
+    user-agent: IMS-Rwanda/3.0 (government intelligence platform)
+  mail:
+    # Envelope sender. Gmail rewrites a From it did not authenticate as, so this
+    # should be the same mailbox as SMTP_USER or recipients see the wrong sender.
+    from: ${MAIL_FROM:${SMTP_USER:}}
+    from-name: ${MAIL_FROM_NAME:Sentinel}
+    # Absolute — it becomes the "Sign in" button in the welcome letter, and a
+    # relative path means nothing in a mail client.
+    app-url: ${APP_PUBLIC_URL:http://localhost:3000}
+    # Left unset elsewhere, an instance with no SMTP credentials simply reports
+    # "not delivered" and the administrator hands the password over in person.
+    enabled: ${MAIL_ENABLED:true}
+    # How long opening an account waits to find out whether the letter went out.
+    # The send itself continues past this in the background — see MailService.
+    send-timeout: ${MAIL_SEND_TIMEOUT:4s}
+  storage:
+    # Field media (photos and video from the mobile agents) lives in Supabase
+    # Storage rather than the database. This is the only part of the service that
+    # talks to Supabase over HTTP — everything else reaches Postgres over JDBC and
+    # needs neither of these values. Left unset, the upload endpoint reports 503
+    # rather than failing obscurely at the point of upload.
+    supabase-url: ${SUPABASE_URL:}
+    service-key: ${SUPABASE_SERVICE_KEY:}
+    bucket: ${IMS_MEDIA_BUCKET:field-media}
+    max-file-bytes: 52428800
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,loggers
+  health:
+    # OTP delivery being unavailable is not a reason for a load balancer to pull this
+    # instance out of rotation — every other function still works without it. Mail
+    # failures surface in the logs and on the login path instead.
+    mail:
+      enabled: false
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ims-backend
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+
+logging:
+  level:
+    root: INFO
+    rw.gov.ims: ${IMS_LOG_LEVEL:INFO}
+    org.hibernate.SQL: WARN
+    org.springframework.security: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{badge:-anonymous}] %logger{36} - %msg%n"

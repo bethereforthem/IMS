@@ -2,7 +2,7 @@
 
 // Shared pdfmake bootstrap: registers the bundled Roboto faces plus Tahoma
 // (served from /public/fonts) using the pdfmake 0.3 vfs/font API.
-// All IMS PDF exports use Tahoma; Roboto is the fallback if the font files
+// All Sentinel PDF exports use Tahoma; Roboto is the fallback if the font files
 // cannot be fetched.
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -9,13 +9,16 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import LocationSelector from '@/components/shared/LocationSelector'
+import PersonRecordForm from '@/components/shared/PersonRecordForm'
+import {
+  PERSON_FIELDS, VILLAGE_LEADER_CONFIG, emptyPersonProfile,
+} from '@/lib/person-form-schema'
 import {
   EMPTY_RW_LOCATION, formatRwLocation, rwLocationFromFields,
-  RW_FIELDS_BIRTHPLACE as POB_FIELDS,
-  RW_FIELDS_DOMICILE as DOM_FIELDS,
-  RW_FIELDS_RESIDENTIAL as RES_FIELDS,
-  type RwLevel, type RwLocation,
+  type RwLocation,
 } from '@/lib/rw-locations'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
 
 const INSECURITY_TYPES = [
   { value: 'THEFT',               label: 'Theft / Robbery' },
@@ -28,57 +31,12 @@ const INSECURITY_TYPES = [
   { value: 'OTHER',               label: 'Other Insecurity' },
 ]
 
-const SEX_OPTIONS       = ['Male', 'Female']
-const MARITAL_OPTIONS   = ['Single', 'Married', 'Divorced', 'Widowed']
-const EDUCATION_OPTIONS = [
-  'None', 'Primary', 'Secondary (O-Level)', 'Secondary (A-Level)',
-  'Vocational / TVET', 'Bachelor', 'Masters', 'PhD',
-]
-
-// Field order is mandated by the Village Leader reporting format
-const PROFILE_FIELDS: {
-  key: string
-  label: string
-  required?: boolean
-  type?: 'date' | 'select' | 'number' | 'textarea' | 'location'
-  options?: string[]
-  placeholder?: string
-  /** For type 'location': which profile keys the selector reads/writes. */
-  locationFields?: Partial<Record<RwLevel, string>>
-  /** For type 'location': deepest level to collect. Default 'village'. */
-  depth?: RwLevel
-}[] = [
-  { key: 'full_name',               label: 'Full Name', required: true, placeholder: 'Names as on the National ID' },
-  { key: 'party_status',            label: 'Party Status', placeholder: 'e.g. Member of political party X / None' },
-  { key: 'father_name',             label: "Father's Name" },
-  { key: 'mother_name',             label: "Mother's Name" },
-  { key: 'date_of_birth',           label: 'Date of Birth', type: 'date' },
-  { key: 'sex',                     label: 'Sex', type: 'select', options: SEX_OPTIONS },
-  { key: 'place_of_birth',          label: 'Place of Birth', type: 'location', locationFields: POB_FIELDS },
-  { key: 'residential_address',     label: 'Residential Address', type: 'location', locationFields: RES_FIELDS },
-  { key: 'domicile_address',        label: 'Domicile Address', type: 'location', locationFields: DOM_FIELDS },
-  { key: 'telephone',               label: 'Telephone Number', placeholder: '07XX XXX XXX' },
-  { key: 'email',                   label: 'Email', placeholder: 'example@mail.com' },
-  { key: 'national_id_or_passport', label: 'National ID / Passport Number', placeholder: '16-digit NID or passport number' },
-  { key: 'nationality',             label: 'Nationality', placeholder: 'e.g. Rwandan' },
-  { key: 'marital_status',          label: 'Marital Status', type: 'select', options: MARITAL_OPTIONS },
-  { key: 'profession',              label: 'Profession', placeholder: 'e.g. Farmer, Trader, Driver' },
-  { key: 'properties',              label: 'Properties', type: 'textarea', placeholder: 'Known properties (land, houses, vehicles, businesses…)' },
-  { key: 'health_status',           label: 'Health Status', placeholder: 'e.g. Healthy, chronic illness, disability' },
-  { key: 'education_level',         label: 'Education Level', type: 'select', options: EDUCATION_OPTIONS },
-  { key: 'number_of_children',      label: 'Number of Children', type: 'number', placeholder: '0' },
-  { key: 'alternative_contact',     label: 'Alternative Contact Information', placeholder: 'Next of kin / relative name and phone' },
-]
-
-// A 'location' field owns five keys rather than one, so expand it here — the
-// composed single-string form is derived at submit time.
-const EMPTY_PROFILE = Object.fromEntries(
-  PROFILE_FIELDS.flatMap(f =>
-    f.type === 'location'
-      ? Object.values(f.locationFields ?? {}).map(k => [k, ''])
-      : [[f.key, '']],
-  ),
-) as Record<string, string>
+// The 20-field civil profile is no longer declared here. It lives in
+// lib/person-form-schema.ts and is rendered by <PersonRecordForm>, so this page,
+// AddSuspectModal and every future institution intake collect the same fields
+// under the same keys — which is what lets the register resolve one person to
+// one row (mandate clause 1).
+const EMPTY_PROFILE = emptyPersonProfile()
 
 interface StagedFile {
   file: File
@@ -89,6 +47,7 @@ interface StagedFile {
 }
 
 export default function PatrolReportPage() {
+  const confirm = useConfirm()
   const { user } = useAuth()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -158,6 +117,20 @@ export default function PatrolReportPage() {
     if (!insecurityType) { setFormError('Please select what the person is suspected for.'); return }
     if (!description.trim()) { setFormError('Please describe what the person does that can harm society.'); return }
 
+    // A village report names a real neighbour to the security services. It is
+    // worth one deliberate pause.
+    if (!await confirm({
+      title: 'File this report?',
+      message: 'The report is sent to the security services under your name and becomes '
+        + 'part of the record about this person.',
+      details: [
+        `Person: ${profile.full_name.trim()}`,
+        `Concern: ${insecurityType.replace(/_/g, ' ')}`,
+        stagedFiles.length ? `${stagedFiles.length} attachment(s)` : 'No attachments',
+      ],
+      confirmLabel: 'File report',
+    })) return
+
     setSubmitting(true)
 
     // Upload any staged files
@@ -179,7 +152,7 @@ export default function PatrolReportPage() {
     // Send the structured chain (already in trimmedProfile as …_province etc.)
     // alongside the single-string form each address field is consumed as. The
     // string always carries the whole chain, never just the village.
-    for (const f of PROFILE_FIELDS) {
+    for (const f of PERSON_FIELDS) {
       if (f.type !== 'location' || !f.locationFields) continue
       trimmedProfile[f.key] = formatRwLocation(
         rwLocationFromFields(trimmedProfile, f.locationFields),
@@ -270,7 +243,7 @@ export default function PatrolReportPage() {
             <div className="h-1.5 w-1.5 rounded-full bg-patrol animate-pulse" />
             Village Leader
           </div>
-          <div className={clsx('flex items-center gap-1.5 text-[10px] font-mono', gpsReady ? 'text-green-400' : 'text-slate-500')}>
+          <div className={clsx('flex items-center gap-1.5 text-[12px] font-mono', gpsReady ? 'text-green-400' : 'text-slate-500')}>
             <MapPin className="h-3 w-3" />
             {gpsReady ? `GPS locked (${coords?.lat.toFixed(4)}, ${coords?.lng.toFixed(4)})` : 'Acquiring GPS…'}
           </div>
@@ -286,59 +259,20 @@ export default function PatrolReportPage() {
             <h2 className="text-sm font-bold text-white uppercase tracking-wide">Person Information</h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {PROFILE_FIELDS.map(f => (
-              <div key={f.key} className={clsx(f.type === 'textarea' && 'sm:col-span-2')}>
-                <label className="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wide">
-                  {f.label}
-                  {f.required
-                    ? <span className="text-red-400"> *</span>
-                    : <span className="text-slate-600"> (if known)</span>}
-                </label>
-                {f.type === 'location' ? (
-                  <LocationSelector
-                    idPrefix={`patrol-${f.key}`}
-                    depth={f.depth ?? 'village'}
-                    value={rwLocationFromFields(profile, f.locationFields)}
-                    fieldNames={f.locationFields}
-                    onChange={(_next, patch) => setProfile(prev => ({ ...prev, ...patch }))}
-                    classNames={{
-                      label: 'block text-[11px] font-medium text-slate-400 mb-1 uppercase tracking-wide',
-                      select: inputCls,
-                    }}
-                  />
-                ) : f.type === 'select' ? (
-                  <select
-                    value={profile[f.key]}
-                    onChange={e => setField(f.key, e.target.value)}
-                    className={inputCls}
-                  >
-                    <option value="">Select…</option>
-                    {f.options?.map(o => <option key={o} value={o}>{o}</option>)}
-                  </select>
-                ) : f.type === 'textarea' ? (
-                  <textarea
-                    value={profile[f.key]}
-                    onChange={e => setField(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                    rows={2}
-                    className={clsx(inputCls, 'resize-none')}
-                  />
-                ) : (
-                  <input
-                    type={f.type ?? 'text'}
-                    min={f.type === 'number' ? 0 : undefined}
-                    value={profile[f.key]}
-                    onChange={e => setField(f.key, e.target.value)}
-                    placeholder={f.placeholder}
-                    className={inputCls}
-                  />
-                )}
-              </div>
-            ))}
-          </div>
+          {/* The shared national intake form. The photograph section is hidden
+              here: a village leader files the report before any registry record
+              exists to attach an image to, and PersonMediaCapture needs a
+              suspect id. Images for community-reported people are attached from
+              the person's file once it has been created. */}
+          <PersonRecordForm
+            idPrefix="patrol"
+            value={profile}
+            onChange={setProfile}
+            config={{ ...VILLAGE_LEADER_CONFIG, media: 'hidden' }}
+            disabled={submitting}
+          />
 
-          <p className="text-[10px] text-slate-500 leading-relaxed">
+          <p className="text-[12px] text-slate-500 leading-relaxed">
             Provide as much information as you know. The National ID number is stored securely
             (hashed) and used to link this report to the person&apos;s records in all institutions.
           </p>
@@ -378,7 +312,7 @@ export default function PatrolReportPage() {
               rows={5}
               className={clsx(inputCls, 'resize-none')}
             />
-            <p className="text-[10px] text-slate-500 mt-1">{description.length} characters</p>
+            <p className="text-[12px] text-slate-500 mt-1">{description.length} characters</p>
           </div>
         </div>
 
@@ -397,7 +331,7 @@ export default function PatrolReportPage() {
               value={incidentLocation}
               onChange={next => setIncidentLocation(next)}
               classNames={{
-                label: 'block text-[11px] font-medium text-slate-400 mb-1 uppercase tracking-wide',
+                label: 'block text-[13px] font-medium text-slate-400 mb-1 uppercase tracking-wide',
                 select: inputCls,
               }}
             />
@@ -418,7 +352,7 @@ export default function PatrolReportPage() {
               className={inputCls}
             />
             {gpsReady && (
-              <p className="text-[10px] text-green-500/70 mt-1 flex items-center gap-1">
+              <p className="text-[12px] text-green-500/70 mt-1 flex items-center gap-1">
                 <MapPin className="h-3 w-3" />
                 GPS coordinates captured automatically
               </p>
@@ -488,7 +422,7 @@ export default function PatrolReportPage() {
               })}
             </div>
           )}
-          <p className="text-[10px] text-slate-600">
+          <p className="text-[12px] text-slate-600">
             Exhibits are stored securely and accessible only to authorised RNP officers.
           </p>
         </div>
@@ -514,7 +448,7 @@ export default function PatrolReportPage() {
         <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
           <div className="flex items-start gap-2">
             <Shield className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
-            <p className="text-[10px] text-slate-500 leading-relaxed">
+            <p className="text-[12px] text-slate-500 leading-relaxed">
               This report will be forwarded to RNP Command, logged in the national intelligence system,
               and permanently linked to the person&apos;s file across all institutions.
               False reports are a criminal offence under Rwandan law. Only report genuine insecurity concerns.

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android blocks cleartext HTTP by default from API 28 onwards. The backend is
+  currently served over plain HTTP on a LAN address (http://<host>:8080/api/v1),
+  so without this policy every request fails with
+  "Cleartext HTTP traffic to <host> not permitted" — which the app would report,
+  correctly but unhelpfully, as "could not reach the server".
+
+  PRODUCTION MUST BE HTTPS. This file is what makes an HTTP deployment work at
+  all, so it is also the thing to delete once the service is behind TLS. Leaving
+  it in place on a national security system means an officer's bearer token and
+  every register response cross the network in the clear, readable by anyone on
+  the same Wi-Fi.
+
+  Scoped rather than blanket: cleartext is permitted only for the RFC1918 host
+  addresses a development or on-premises deployment actually uses, plus the
+  Android emulator's host alias. Everything else — the public internet — stays
+  HTTPS-only, so a misconfigured URL pointing outside the LAN fails loudly
+  instead of silently sending credentials over the open network.
+
+  Add your server's address here if it is not listed. Android's format takes
+  literal hosts, not CIDR ranges, so each one is explicit on purpose.
+-->
+<network-security-config>
+
+    <!-- Default for everything not named below: no cleartext, ever. -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <!-- The host machine, as seen from the Android emulator. -->
+        <domain includeSubdomains="false">10.0.2.2</domain>
+
+        <!-- Loopback, for a device with adb reverse port forwarding. -->
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+
+        <!-- Development host on the local Wi-Fi. -->
+        <domain includeSubdomains="false">192.168.30.136</domain>
+        <domain includeSubdomains="false">192.168.32.75</domain>
+    </domain-config>
+
+</network-security-config>

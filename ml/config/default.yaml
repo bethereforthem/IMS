@@ -1,0 +1,142 @@
+# ml/config/default.yaml — every knob that changes a number in RESULTS.md.
+#
+# Nothing in ml/ reads a magic constant from code. If a result moves, it moves
+# because a value here moved, and the snapshot manifest records which config
+# hash produced it.
+
+seed: 20260831
+
+extraction:
+  # Sources pulled from PostgREST. Column lists are ALLOW-lists: the extractor
+  # asks for these and nothing else, so a new identifying column added to the
+  # database upstream cannot silently land in a snapshot.
+  sources:
+    community_threat_records:
+      columns: [id, suspect_id, case_id, insecurity_type, province, district, sector,
+                location_lat, location_lng, escalated, escalation_reasons, status,
+                signal_source, reported_at, created_at]
+      hash_columns: [id, suspect_id, case_id]
+      time_column: reported_at
+    intelligence_events:
+      columns: [id, suspect_id, source_tag, institution, location_lat, location_lng,
+                classification, criminal_record_found, confidence, event_timestamp]
+      hash_columns: [id, suspect_id]
+      time_column: event_timestamp
+    cases:
+      # location_name is free text ("Musanze District, Northern Province"). It is
+      # resolved to a district during extraction and then DROPPED — the derived
+      # `district` is what reaches the snapshot, never the string.
+      columns: [id, category, status, clearance_level, lead_institution,
+                location_name, incident_date, created_at]
+      hash_columns: [id]
+      derive_district_from: location_name
+      drop_after_derive: [location_name]
+      time_column: incident_date
+    case_suspects:
+      columns: [case_id, suspect_id, role, added_at]
+      hash_columns: [case_id, suspect_id]
+      time_column: added_at
+    suspects:
+      columns: [id, threat_level, status, nationality, gender, owning_institution, created_at]
+      hash_columns: [id]
+      time_column: created_at
+    corrections_records:
+      columns: [id, suspect_id, case_id, custody_status, threat_level,
+                intake_date, sentence_years, created_at]
+      hash_columns: [id, suspect_id, case_id]
+      time_column: intake_date
+    alerts:
+      columns: [id, suspect_id, severity, source_tag, requires_action, created_at]
+      hash_columns: [id, suspect_id]
+      time_column: created_at
+    ai_prediction_feedback:
+      # The feedback loop's output becomes supervised labels once officers use it.
+      columns: [id, prediction_id, run_id, institution, accurate, accuracy_rating, created_at]
+      hash_columns: [id, prediction_id, run_id]
+      time_column: created_at
+
+task_a_spatiotemporal:
+  # Panel unit. District is the finest unit with enough events to be non-empty;
+  # sector was tried and is 416 units against ~150 events (see RESULTS.md).
+  spatial_unit: district
+  time_bucket: W-MON          # ISO weeks, Monday-anchored
+  # Rows are (district x week). Every district appears in every week, including
+  # weeks with zero incidents — dropping the zeros would train the model on
+  # "given an incident happened, ..." which is not the question being asked.
+  label: next_bucket_incident   # >=1 incident in the FOLLOWING week
+  lag_features: [1, 2, 4]       # incident counts at t-1, t-2, t-4 weeks
+  # Ceiling for `weeks_since_last`, and the value a district with no recorded
+  # incident yet takes. A FIXED constant on purpose: seeding it from the panel's
+  # own length would make the feature depend on how far the panel extends, which
+  # is future information.
+  weeks_since_last_cap: 52
+  min_train_buckets: 6          # a fold with fewer training weeks is not scored
+  # The dense-window sensitivity run spans only 6 weeks, so the primary minimum
+  # would leave no folds at all. 3 is a deliberately weaker split and the report
+  # labels it as such rather than presenting it alongside the primary as equal.
+  sensitivity_min_train_buckets: 3
+  heuristic_baseline:
+    # Mirrors web/src/lib/crimeAnalysis.ts so the comparison is against what is
+    # actually deployed, not against a strawman.
+    grid_step_deg: 0.05
+    decay_halflife_days: 14
+    min_incidents_cluster: 2
+    hot_cell_min_weight: 1.5
+
+task_b_linkage:
+  # "Given a subject's record as of their first known case, do they reappear in
+  # a later case?" Anything computed from the later case is leakage.
+  label: reappears_in_later_case
+  min_positives: 25             # below this the task is reported, not shipped
+
+task_c_escalation:
+  label_column: escalated
+  # Fallback definitions checked when the primary label has no positives, so the
+  # no-ship verdict names every label that was tried rather than one.
+  fallback_labels: [case_opened, status_advanced]
+  min_positives: 20
+
+evaluation:
+  # Rolling-origin: train on weeks [0, k), test on week k, advance. The only
+  # honest split for a forecasting task — a random split lets next week's
+  # incidents teach the model about this week's.
+  scheme: rolling_origin
+  calibration_bins: 5
+  bootstrap_iterations: 2000
+  # A model must beat the best baseline by at least this much on the primary
+  # metric, with a bootstrap CI that excludes zero, to be recommended for
+  # deployment. Chosen before any model was run.
+  ship_threshold:
+    metric: average_precision
+    min_absolute_gain: 0.05
+    require_ci_excludes_zero: true
+    require_calibration_error_below: 0.15
+    # ADDED 2026-08-31, AFTER the first evaluation had already run. Recorded
+    # here rather than quietly folded in, because a decision rule changed after
+    # seeing results is only defensible if the change is visible.
+    #
+    # What happened: on the primary window the best model passed every condition
+    # above (AP +0.171, CI [+0.050, +0.288], ECE 0.11). The pass was an artefact.
+    # (Those are the pre-fix figures that prompted this rule. A leakage bug found
+    # shortly afterwards by tests/test_no_leakage.py lowered them further — see
+    # ml/RESULTS.md — which reinforces the rule rather than changing it.)
+    # Six of eleven test weeks contain no positives at all, because the register
+    # stopped receiving community reports and cases after 11 July 2026. Across
+    # those weeks a scorer is rewarded for predicting "nothing, anywhere" —
+    # which detects a REPORTING OUTAGE, not a crime pattern. Pooled average
+    # precision cannot tell the two apart.
+    #
+    # Restricting to weeks that contain at least one positive asks the question
+    # a patrol commander actually has: given that something will happen
+    # somewhere, where? Under that restriction the same model's CI is
+    # [-0.026, +0.269] and includes zero.
+    #
+    # This condition makes that check binding.
+    require_gain_within_varying_buckets: true
+
+serving:
+  model_version: null           # filled by the training run that produced the artefact
+  institution_default: RNP
+  prediction_validity_hours: 24
+  insight_validity_hours: 48
+  max_zones: 12

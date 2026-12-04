@@ -1,0 +1,38 @@
+# Approximate administrative-centre coordinates for Rwanda's 30 districts.
+# Accuracy is roughly +/- 5 km — these place a DISTRICT-LEVEL marker on the map
+# and nothing finer. They are deliberately NOT the empirical centroid of observed
+# incidents: with one or two community reports in most districts, an empirical
+# centroid would draw a "hotspot" circle on top of the home of the person who was
+# reported. See ml/FAIRNESS.md.
+# Source and licence: ml/data/DATA_SOURCES.md, entry [R1].
+province,district,lat,lng
+Kigali,Nyarugenge,-1.9536,30.0606
+Kigali,Gasabo,-1.9200,30.1300
+Kigali,Kicukiro,-1.9800,30.1100
+Northern,Musanze,-1.4990,29.6350
+Northern,Burera,-1.4700,29.8800
+Northern,Gakenke,-1.6900,29.7800
+Northern,Gicumbi,-1.5800,30.0700
+Northern,Rulindo,-1.7700,30.0600
+Southern,Huye,-2.6000,29.7400
+Southern,Nyanza,-2.3500,29.7500
+Southern,Gisagara,-2.5900,29.8400
+Southern,Nyaruguru,-2.6900,29.5300
+Southern,Nyamagabe,-2.4200,29.5600
+Southern,Ruhango,-2.2300,29.7800
+Southern,Muhanga,-2.0850,29.7550
+Southern,Kamonyi,-2.0100,29.9000
+Eastern,Rwamagana,-1.9490,30.4350
+Eastern,Nyagatare,-1.2940,30.3280
+Eastern,Gatsibo,-1.5800,30.4500
+Eastern,Kayonza,-1.8830,30.6000
+Eastern,Kirehe,-2.2260,30.7050
+Eastern,Ngoma,-2.1600,30.5430
+Eastern,Bugesera,-2.2000,30.1200
+Western,Rubavu,-1.6790,29.2600
+Western,Nyabihu,-1.6540,29.5070
+Western,Ngororero,-1.8660,29.6250
+Western,Rutsiro,-1.9430,29.3250
+Western,Karongi,-2.0040,29.3480
+Western,Nyamasheke,-2.3330,29.1460
+Western,Rusizi,-2.4850,28.9070

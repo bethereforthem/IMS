@@ -1,10 +1,23 @@
+/// One register record.
+///
+/// `GET /suspects/{id}` enforces clearance server-side and returns 403 for a
+/// record above the caller's level. That 403 is a *distinct outcome* from "no
+/// such record", and the screen says which — an officer who reads "not found"
+/// when the answer is "not for you" will go looking for a record that exists.
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/auth/auth_provider.dart';
+import '../../../core/i18n/strings.dart';
 import '../../../core/network/api_client.dart';
+import '../../../shared/widgets/failure_view.dart';
+import '../../../shared/widgets/ims_scaffold.dart';
 
-final suspectDetailProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, id) async {
-  return ref.read(apiClientProvider).getSuspect(id);
+final suspectDetailProvider =
+    FutureProvider.family<Map<String, dynamic>, String>((ref, id) async {
+  return ref.watch(imsApiProvider).getMap('/suspects/$id');
 });
 
 class SuspectDetailScreen extends ConsumerWidget {
@@ -13,120 +26,152 @@ class SuspectDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final data = ref.watch(suspectDetailProvider(suspectId));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Suspect Profile')),
-      body: data.when(
+    final t = ref.watch(stringsProvider);
+    final detail = ref.watch(suspectDetailProvider(suspectId));
+
+    return ImsScaffold(
+      title: t.suspectDetail,
+      body: detail.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Error: $e')),
-        data: (s) => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Header(suspect: s),
-              const SizedBox(height: 24),
-              _Section(title: 'Identity', rows: [
-                _row('IMS Reference', s['ims_reference']),
-                _row('Status', s['status']),
-                _row('Clearance', s['clearance_level']),
-                _row('Nationality', s['nationality']),
-                _row('Date of Birth', s['date_of_birth']),
-              ]),
-              const SizedBox(height: 16),
-              _Section(title: 'Physical', rows: [
-                _row('Height', s['height_cm'] != null ? '${s['height_cm']} cm' : null),
-                _row('Weight', s['weight_kg'] != null ? '${s['weight_kg']} kg' : null),
-                _row('Eye Color', s['eye_color']),
-              ]),
-              if (s['interpol_file_no'] != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.red.shade900,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.warning, color: Colors.yellow),
-                      const SizedBox(width: 8),
-                      Text('Interpol ${s['interpol_notice']} Notice: ${s['interpol_file_no']}',
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
+        error: (e, _) => FailureView(
+          error: e,
+          onRetry: () => ref.invalidate(suspectDetailProvider(suspectId)),
         ),
+        data: (record) => _Detail(record: record),
       ),
     );
   }
-
-  MapEntry<String, String?> _row(String k, dynamic v) => MapEntry(k, v?.toString());
 }
 
-class _Header extends StatelessWidget {
-  final Map<String, dynamic> suspect;
-  const _Header({required this.suspect});
+class _Detail extends ConsumerWidget {
+  final Map<String, dynamic> record;
+  const _Detail({required this.record});
 
   @override
-  Widget build(BuildContext context) {
-    final name = '${suspect['first_name'] ?? ''} ${suspect['last_name'] ?? ''}'.trim();
-    return Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(stringsProvider);
+
+    final cases = ImsApi.rowsFrom(record['linked_cases']);
+    final warrants = ImsApi.rowsFrom(record['warrants']);
+    final custody = ImsApi.rowsFrom(record['corrections_records']);
+    final community = ImsApi.rowsFrom(record['community_reports']);
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        CircleAvatar(
-          radius: 36,
-          backgroundColor: const Color(0xFF00438B),
-          child: Text(
-            name.isEmpty ? '?' : name[0].toUpperCase(),
-            style: const TextStyle(color: Colors.white, fontSize: 28),
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
+        SectionCard(
+          title: 'Identity',
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(name.isEmpty ? 'Unknown' : name,
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-              Text(suspect['owning_institution'] as String? ?? '',
-                  style: const TextStyle(color: Colors.white54)),
-              if ((suspect['threat_level'] as int? ?? 0) > 0)
-                Row(
-                  children: List.generate(suspect['threat_level'] as int, (_) =>
-                      const Icon(Icons.star, color: Colors.red, size: 16)),
-                ),
+              FactRow(label: t.fullName, value: record['full_name']?.toString()),
+              FactRow(
+                  label: 'IMS reference',
+                  value: record['ims_reference']?.toString()),
+              FactRow(
+                  label: 'Date of birth',
+                  value: record['date_of_birth']?.toString()),
+              FactRow(label: 'Gender', value: record['gender']?.toString()),
+              FactRow(
+                  label: 'Nationality',
+                  value: record['nationality']?.toString()),
+              FactRow(
+                  label: t.passportNumber,
+                  value: record['passport_number']?.toString()),
             ],
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String title;
-  final List<MapEntry<String, String?>> rows;
-  const _Section({required this.title, required this.rows});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white70)),
-        const Divider(color: Colors.white12),
-        ...rows.where((e) => e.value != null).map((e) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
+        const SizedBox(height: 12),
+        SectionCard(
+          title: 'Register',
+          child: Column(
             children: [
-              SizedBox(width: 120, child: Text(e.key, style: const TextStyle(color: Colors.white54, fontSize: 13))),
-              Expanded(child: Text(e.value!, style: const TextStyle(fontSize: 13))),
+              FactRow(label: t.status, value: record['status']?.toString()),
+              FactRow(
+                  label: t.threatLevel,
+                  value: record['threat_level']?.toString()),
+              FactRow(
+                  label: t.institution,
+                  value: (record['institution_classification'] ??
+                          record['owning_institution'])
+                      ?.toString()),
+              FactRow(
+                  label: t.classification,
+                  value: (record['clearance_level'] ?? record['classification'])
+                      ?.toString()),
             ],
           ),
-        )),
+        ),
+
+        if (cases.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionCard(
+            title: '${t.cases} (${cases.length})',
+            child: Column(
+              children: [
+                for (final c in cases)
+                  FactRow(
+                    label: (c['case_reference'] ?? '—').toString(),
+                    value: [c['title'], c['status']]
+                        .where((v) => v != null)
+                        .join(' · '),
+                  ),
+              ],
+            ),
+          ),
+        ],
+
+        if (warrants.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Warrants (${warrants.length})',
+            child: Column(
+              children: [
+                for (final w in warrants)
+                  FactRow(
+                    label: (w['warrant_type'] ?? 'Warrant').toString(),
+                    value: [w['status'], w['issued_by'], w['expiry_date']]
+                        .where((v) => v != null)
+                        .join(' · '),
+                  ),
+              ],
+            ),
+          ),
+        ],
+
+        if (custody.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Custody history (${custody.length})',
+            child: Column(
+              children: [
+                for (final c in custody)
+                  FactRow(
+                    label: (c['facility'] ?? c['facility_name'] ?? '—')
+                        .toString(),
+                    value: [c['status'], c['offense'], c['sentence']]
+                        .where((v) => v != null)
+                        .join(' · '),
+                  ),
+              ],
+            ),
+          ),
+        ],
+
+        if (community.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SectionCard(
+            title: 'Community reports (${community.length})',
+            child: Column(
+              children: [
+                for (final r in community)
+                  FactRow(
+                    label: (r['insecurity_type'] ?? 'Report').toString(),
+                    value: r['description']?.toString(),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -2,18 +2,13 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardShell, NavItem } from '@/components/shared/DashboardShell'
-import { LayoutDashboard, Users, FileText, AlertTriangle, Activity } from 'lucide-react'
+import { DashboardShell } from '@/components/shared/DashboardShell'
+import { buildNav } from '@/lib/nav'
 
-const nav: NavItem[] = [
-  { label: 'Custody Overview', href: '/rcs',             icon: LayoutDashboard },
-  { label: 'Inmates',          href: '/rcs/inmates',     icon: Users },
-  { label: 'Corrections Rec.', href: '/rcs/corrections', icon: FileText },
-  { label: 'Alerts',           href: '/rcs/alerts',      icon: AlertTriangle },
-  { label: 'Events',           href: '/rcs/events',      icon: Activity },
-]
-
-const ALLOWED_ROLES = ['RCS_SUPERINTENDENT','RCS_OFFICER']
+// The nav is built by lib/nav.ts for every institution, so this layout only has
+// to say who may be here and what the sidebar is called. See that file for why
+// the entries are identical across services.
+const ALLOWED_ROLES = ['RCS_SUPERINTENDENT', 'RCS_OFFICER']
 
 export default function RCSLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -28,7 +23,9 @@ export default function RCSLayout({ children }: { children: React.ReactNode }) {
   if (loading || !user) return null
 
   return (
-    <DashboardShell nav={nav} institutionLabel="RCS — Correctional Service">
+    <DashboardShell
+      nav={buildNav({ role: user.role, base: '/rcs' })}
+    >
       {children}
     </DashboardShell>
   )

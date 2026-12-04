@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { policyApi, type PolicyDocument } from '@/lib/api'
 import { Shield, CheckCircle2, FileText, Lock, MapPin, AlertTriangle, ChevronDown, Loader2 } from 'lucide-react'
 import clsx from 'clsx'
+import { ThemeToggle } from '@/components/shared/ThemeToggle'
 
 // ── Simple Markdown renderer (no external deps) ───────────────────────────────
 
@@ -189,14 +190,15 @@ function AgreeContent() {
             <Shield className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-xs font-bold text-white uppercase tracking-wider">RCIMS</p>
-            <p className="text-[11px] text-slate-500">Rwanda Intelligence Management System</p>
+            <p className="text-xs font-bold text-white uppercase tracking-wider">Sentinel</p>
+            <p className="text-[13px] text-slate-500">Sentinel — National Intelligence Platform</p>
           </div>
         </div>
         <div className="ml-auto flex items-center gap-4">
+          <ThemeToggle variant="compact" />
           <div className="text-right hidden sm:block">
             <p className="text-xs text-white font-medium">{user.full_name}</p>
-            <p className="text-[11px] text-slate-500">{user.badge_number}</p>
+            <p className="text-[13px] text-slate-500">{user.badge_number}</p>
           </div>
           <button
             onClick={() => logout()}
@@ -308,7 +310,7 @@ function AgreeContent() {
                 ref={scrollRef}
                 onScroll={handleScroll}
                 className="h-[380px] overflow-y-auto rounded-xl border border-slate-800 bg-slate-900/50 p-6 scroll-smooth"
-                style={{ scrollbarWidth: 'thin', scrollbarColor: '#475569 transparent' }}
+                style={{ scrollbarWidth: 'thin', scrollbarColor: 'rgb(var(--c-slate-700)) transparent' }}
               >
                 <div
                   dangerouslySetInnerHTML={{ __html: renderMarkdown(activePolicy.content) }}
@@ -358,7 +360,7 @@ function AgreeContent() {
                     I have read and understand the {POLICY_CONFIG[activePolicy.policy_type as PolicyType].label}
                   </p>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    I acknowledge that this policy governs my use of RCIMS as an authorized officer of {user.institution}.
+                    I acknowledge that this policy governs my use of Sentinel as an authorized officer of {user.institution}.
                   </p>
                 </div>
               </label>

@@ -3,6 +3,8 @@ import { useState, useRef } from 'react'
 import { X, FileText, Loader2, Search } from 'lucide-react'
 import { warrantsApi, suspectsApi } from '@/lib/api'
 import type { Suspect } from '@/types'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
 
 interface Props {
   onClose: () => void
@@ -13,6 +15,7 @@ const INPUT = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 
 const SELECT = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none'
 
 export function AddWarrantModal({ onClose, onSuccess }: Props) {
+  const confirm = useConfirm()
   const [form, setForm] = useState({
     charges: '',
     warrant_type: 'ARREST',
@@ -52,6 +55,21 @@ export function AddWarrantModal({ onClose, onSuccess }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!suspect || !form.charges.trim()) return
+
+    const agreed = await confirm({
+      title: 'Issue this warrant?',
+      message: 'A warrant is a legal instrument against a named person. It takes effect '
+        + 'immediately and is visible to every service that can see the file.',
+      details: [
+        `Subject: ${suspect.full_name ?? suspect.id}`,
+        `Type: ${form.warrant_type.replace(/_/g, ' ')} · Priority ${form.priority}`,
+        `Charges: ${form.charges.trim()}`,
+      ],
+      confirmLabel: 'Issue warrant',
+      tone: 'danger',
+    })
+    if (!agreed) return
+
     setSubmitting(true)
     setError(null)
     try {
@@ -65,10 +83,13 @@ export function AddWarrantModal({ onClose, onSuccess }: Props) {
         expires_at: form.expires_at || undefined,
         notes: form.notes.trim() || undefined,
       })
+      notifySuccess(`Warrant issued against ${suspect.full_name ?? 'the subject'}.`)
       onSuccess()
     } catch (err: unknown) {
       const e = err as { response?: { data?: { message?: string } } }
-      setError(e.response?.data?.message ?? 'Failed to issue warrant.')
+      const message = e.response?.data?.message ?? 'Failed to issue warrant.'
+      setError(message)
+      notifyError(err, message)
     } finally {
       setSubmitting(false)
     }
@@ -95,7 +116,7 @@ export function AddWarrantModal({ onClose, onSuccess }: Props) {
               <div className="flex items-center justify-between rounded-lg border border-blue-700 bg-blue-950/20 px-3 py-2">
                 <div>
                   <p className="text-sm font-semibold text-white">{suspect.full_name}</p>
-                  <p className="text-[10px] text-slate-400">{suspect.ims_reference} · {suspect.status}</p>
+                  <p className="text-[12px] text-slate-400">{suspect.ims_reference} · {suspect.status}</p>
                 </div>
                 <button type="button" onClick={() => { setSuspect(null); setSearch('') }}
                   className="text-slate-500 hover:text-slate-300">
@@ -115,7 +136,7 @@ export function AddWarrantModal({ onClose, onSuccess }: Props) {
                         onClick={() => { setSuspect(s); setSearch(''); setSearchResults([]) }}
                         className="w-full text-left px-3 py-2.5 hover:bg-slate-700 transition border-b border-slate-700/50 last:border-0">
                         <p className="text-sm text-white font-medium">{s.full_name}</p>
-                        <p className="text-[10px] text-slate-400">{s.ims_reference} · {s.status}</p>
+                        <p className="text-[12px] text-slate-400">{s.ims_reference} · {s.status}</p>
                       </button>
                     ))}
                     {!searching && searchResults.length === 0 && (

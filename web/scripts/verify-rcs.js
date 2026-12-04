@@ -42,7 +42,9 @@ async function call(who, method, path, body) {
   const badTok = await fetch(BASE + '/corrections', { headers: { authorization: 'Bearer not.a.jwt' } })
   check('forged token is rejected', badTok.status === 401)
   for (const who of ['SUP', 'OFF']) {
-    for (const p of ['/corrections?limit=5', '/corrections/stats', '/corrections/events?page_size=5', '/alerts?limit=5', '/dashboard/stats']) {
+    // `/dashboard/stats` is gone — the per-account dashboard replaced it, and its
+    // camera counters had no subsystem left to count.
+    for (const p of ['/corrections?limit=5', '/corrections/stats', '/corrections/events?page_size=5', '/alerts?limit=5', '/dashboard/account']) {
       const r = await call(who, 'GET', p)
       check(`${who} GET ${p.split('?')[0]}`, r.status === 200, `${r.status}`)
     }

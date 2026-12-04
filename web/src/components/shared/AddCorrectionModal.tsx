@@ -10,6 +10,8 @@ import {
   RW_FIELDS_DOMICILE as DOM_FIELDS,
   RW_FIELDS_RESIDENTIAL as RES_FIELDS,
 } from '@/lib/rw-locations'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError, notifyInfo } from '@/lib/notify'
 
 interface Props {
   onClose: () => void
@@ -29,6 +31,7 @@ const TABS: { id: Tab; label: string; icon: typeof User }[] = [
 ]
 
 export function AddCorrectionModal({ onClose, onSuccess }: Props) {
+  const confirm = useConfirm()
   const [activeTab, setActiveTab] = useState<Tab>('personal')
   const { facilities } = useFacilities()
   const [warning, setWarning] = useState<string | null>(null)
@@ -119,6 +122,20 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!suspect || !form.facility_name.trim()) return
+
+    const agreed = await confirm({
+      title: 'Open this custody record?',
+      message: 'The person is booked into custody under your badge and the record '
+        + 'becomes part of their file.',
+      details: [
+        `Person: ${suspect.full_name ?? suspect.id}`,
+        `Facility: ${form.facility_name.trim()}${form.cell_block.trim() ? ' · ' + form.cell_block.trim() : ''}`,
+        `Status: ${form.custody_status.replace(/_/g, ' ')}`,
+      ],
+      confirmLabel: 'Book into custody',
+    })
+    if (!agreed) return
+
     setSubmitting(true)
     setError(null)
     setWarning(null)
@@ -174,13 +191,16 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
           `The intake was saved, but ${dropped.length} field(s) could not be stored ` +
           `(${dropped.join(', ')}). A pending database migration is required.`
         )
+        notifyInfo(`Custody record saved for ${suspect.full_name ?? 'the subject'}, but ${dropped.length} field(s) could not be stored.`)
         // Give the operator time to read it before the modal is dismissed.
         setTimeout(onSuccess, 6000)
         return
       }
+      notifySuccess(`${suspect.full_name ?? 'Subject'} booked into ${form.facility_name.trim()}.`)
       onSuccess()
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'Failed to create custody record.'))
+      notifyError(err, 'Failed to create custody record.')
     } finally {
       setSubmitting(false)
     }
@@ -200,14 +220,14 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
           </button>
         </div>
 
-        {/* IMS Link — always visible */}
+        {/* Sentinel registry link — always visible */}
         <div className="px-5 pt-4 pb-3 border-b border-slate-800 shrink-0">
-          <label className={LABEL}>IMS Suspect Record *</label>
+          <label className={LABEL}>Sentinel Suspect Record *</label>
           {suspect ? (
             <div className="flex items-center justify-between rounded-lg border border-amber-700 bg-amber-950/20 px-3 py-2">
               <div>
                 <p className="text-sm font-semibold text-white">{suspect.full_name}</p>
-                <p className="text-[10px] text-slate-400">{suspect.ims_reference} · {suspect.status}</p>
+                <p className="text-[12px] text-slate-400">{suspect.ims_reference} · {suspect.status}</p>
               </div>
               <button type="button" onClick={() => { setSuspect(null); setSearch('') }}
                 className="text-slate-500 hover:text-slate-300">
@@ -218,7 +238,7 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
             <div className="relative">
               <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
               <input value={search} onChange={e => handleSearchChange(e.target.value)}
-                className={`${INPUT} pl-9`} placeholder="Search by name in IMS..." />
+                className={`${INPUT} pl-9`} placeholder="Search by name in Sentinel..." />
               {(searchResults.length > 0 || searching) && (
                 <div className="absolute top-full left-0 right-0 z-10 mt-1 rounded-lg border border-slate-700 bg-slate-800 shadow-xl overflow-hidden">
                   {searching && <p className="text-xs text-slate-400 px-3 py-2">Searching...</p>}
@@ -227,7 +247,7 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
                       onClick={() => selectSuspect(s)}
                       className="w-full text-left px-3 py-2.5 hover:bg-slate-700 transition border-b border-slate-700/50 last:border-0">
                       <p className="text-sm text-white font-medium">{s.full_name}</p>
-                      <p className="text-[10px] text-slate-400">{s.ims_reference} · {s.status}</p>
+                      <p className="text-[12px] text-slate-400">{s.ims_reference} · {s.status}</p>
                     </button>
                   ))}
                   {!searching && searchResults.length === 0 && (
@@ -390,7 +410,7 @@ export function AddCorrectionModal({ onClose, onSuccess }: Props) {
 
                 <div className="space-y-2">
                   <p className={LABEL}>Domicile Address</p>
-                  <p className="text-[11px] text-slate-500 -mt-1">Permanent / family home village.</p>
+                  <p className="text-[13px] text-slate-500 -mt-1">Permanent / family home village.</p>
                   <LocationSelector
                     idPrefix="correction-domicile"
                     value={rwLocationFromFields(form, DOM_FIELDS)}

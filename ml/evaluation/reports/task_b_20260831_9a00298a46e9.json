@@ -1,0 +1,241 @@
+{
+  "task": "B_case_linkage_reappearance",
+  "question": "As of a subject's first recorded case, do they appear in another case within 90 days?",
+  "generated_at": "2026-08-31T07:11:13.461059+00:00",
+  "snapshot": {
+    "snapshot": "20260831_9a00298a46e9",
+    "created_at": "2026-08-31T05:38:01.936674+00:00",
+    "config_hash": "9a00298a46e9",
+    "total_rows": 495,
+    "row_counts": {
+      "community_threat_records": 40,
+      "intelligence_events": 72,
+      "cases": 51,
+      "case_suspects": 75,
+      "suspects": 99,
+      "corrections_records": 36,
+      "alerts": 122,
+      "ai_prediction_feedback": 0
+    }
+  },
+  "config_hash": "b6c6a5f5a70f",
+  "seed": 20260831,
+  "diagnostics": {
+    "links": 75,
+    "links_with_case_date": 75,
+    "horizon_days": 90,
+    "time_basis": "cases.incident_date (falling back to cases.created_at); case_suspects.added_at is register-population time and is NOT used",
+    "subjects_total": 54,
+    "subjects_censored": 32,
+    "censoring_rule": "a subject is scoreable only if first_case_at + 90d <= the last case date (2026-07-10); otherwise the outcome has not had time to occur",
+    "subjects_eligible": 22,
+    "positives": 6,
+    "base_rate": 0.2727272727272727,
+    "first_case_year_counts": {
+      "2022": 1,
+      "2023": 1,
+      "2024": 3,
+      "2025": 7,
+      "2026": 10
+    },
+    "features_used": [
+      "threat_level",
+      "n_co_suspects",
+      "is_primary_suspect",
+      "prior_corrections",
+      "prior_case_count",
+      "case_is_violent",
+      "case_is_organised",
+      "institution_is_rib"
+    ],
+    "features_excluded": {
+      "suspects.status": "current status, not status at the first case \u2014 leaks the label backwards",
+      "gender": "protected attribute; retained for the fairness audit only",
+      "nationality": "protected attribute, and constant in this corpus (1 distinct value)",
+      "case_suspects.added_at": "register-population timestamp, not offence time"
+    }
+  },
+  "results": {
+    "baseline_prior": {
+      "n": 9,
+      "positives": 5,
+      "base_rate": 0.5555555555555556,
+      "average_precision": 0.6,
+      "ap_lift_over_base": 1.0799999999999998,
+      "roc_auc": 0.575,
+      "brier": 0.49074074007407403,
+      "log_loss": 7.326182001009921,
+      "expected_calibration_error": 0.4999999993333334,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 12,
+          "n_test": 3,
+          "positives_in_test": 0
+        },
+        {
+          "fold": 1,
+          "n_train": 15,
+          "n_test": 3,
+          "positives_in_test": 3
+        },
+        {
+          "fold": 2,
+          "n_train": 18,
+          "n_test": 3,
+          "positives_in_test": 2
+        }
+      ]
+    },
+    "baseline_officer_threat_level": {
+      "n": 9,
+      "positives": 5,
+      "base_rate": 0.5555555555555556,
+      "average_precision": 0.6666666666666667,
+      "ap_lift_over_base": 1.2000000000000002,
+      "roc_auc": 0.5999999999999999,
+      "brier": null,
+      "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 12,
+          "n_test": 3,
+          "positives_in_test": 0
+        },
+        {
+          "fold": 1,
+          "n_train": 15,
+          "n_test": 3,
+          "positives_in_test": 3
+        },
+        {
+          "fold": 2,
+          "n_train": 18,
+          "n_test": 3,
+          "positives_in_test": 2
+        }
+      ]
+    },
+    "logistic_l2": {
+      "n": 9,
+      "positives": 5,
+      "base_rate": 0.5555555555555556,
+      "average_precision": 0.5666666666666667,
+      "ap_lift_over_base": 1.02,
+      "roc_auc": 0.5249999999999999,
+      "brier": 0.5252541383407132,
+      "log_loss": 7.483477967217913,
+      "expected_calibration_error": 0.5099505481866221,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 12,
+          "n_test": 3,
+          "positives_in_test": 0
+        },
+        {
+          "fold": 1,
+          "n_train": 15,
+          "n_test": 3,
+          "positives_in_test": 3
+        },
+        {
+          "fold": 2,
+          "n_train": 18,
+          "n_test": 3,
+          "positives_in_test": 2
+        }
+      ]
+    },
+    "poisson_occurrence": {
+      "n": 9,
+      "positives": 5,
+      "base_rate": 0.5555555555555556,
+      "average_precision": 0.5666666666666667,
+      "ap_lift_over_base": 1.02,
+      "roc_auc": 0.5249999999999999,
+      "brier": 0.5141992458401772,
+      "log_loss": 7.429545147103585,
+      "expected_calibration_error": 0.5185193491598783,
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 12,
+          "n_test": 3,
+          "positives_in_test": 0
+        },
+        {
+          "fold": 1,
+          "n_train": 15,
+          "n_test": 3,
+          "positives_in_test": 3
+        },
+        {
+          "fold": 2,
+          "n_train": 18,
+          "n_test": 3,
+          "positives_in_test": 2
+        }
+      ]
+    },
+    "random_forest_depth3": {
+      "n": 9,
+      "positives": 5,
+      "base_rate": 0.5555555555555556,
+      "average_precision": 0.6,
+      "ap_lift_over_base": 1.0799999999999998,
+      "roc_auc": 0.575,
+      "brier": null,
+      "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+      "folds": [
+        {
+          "fold": 0,
+          "n_train": 12,
+          "n_test": 3,
+          "positives_in_test": 0
+        },
+        {
+          "fold": 1,
+          "n_train": 15,
+          "n_test": 3,
+          "positives_in_test": 3
+        },
+        {
+          "fold": 2,
+          "n_train": 18,
+          "n_test": 3,
+          "positives_in_test": 2
+        }
+      ]
+    }
+  },
+  "pooled_test_rows": 9,
+  "pooled_positives": 5,
+  "best_baseline": "baseline_officer_threat_level",
+  "best_model": "random_forest_depth3",
+  "bootstrap_delta": {
+    "observed_delta": -0.06666666666666676,
+    "ci_low": -0.16666666666666663,
+    "ci_high": 0.0,
+    "ci_level": 0.95,
+    "excludes_zero": false,
+    "resamples_used": 1866,
+    "block": "fold"
+  },
+  "decision": {
+    "ship": false,
+    "reasons": [
+      "only 6 positive subjects among 22 eligible, below the 25 this task requires before any number is treated as evidence \u2014 the metrics in this report are diagnostics only",
+      "average_precision gain over the best baseline is -0.0667, below the required +0.05",
+      "95% CI on the gain is [-0.1667, +0.0000] and includes zero",
+      "calibration not measurable for this scorer"
+    ],
+    "gain": -0.06666666666666676,
+    "metric": "average_precision"
+  },
+  "fairness_audit": {
+    "gender": []
+  },
+  "metrics_are_diagnostic_only": true
+}

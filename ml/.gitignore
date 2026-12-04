@@ -1,0 +1,19 @@
+# Snapshots contain de-identified but still-restricted register data, and the
+# salt that makes surrogate keys re-linkable. Neither goes into git. The
+# manifest.json inside each snapshot is what makes a result auditable, and it is
+# reproduced in ml/evaluation/reports/ which IS committed.
+data/snapshots/
+data/.snapshot_salt
+
+# Trained artefacts are rebuilt from a snapshot by ml/training/*.py.
+models/artifacts/
+serving/out/
+
+# Derived, still-restricted files: joins built by ml/data/build_form_dataset.py
+# from a snapshot. Same policy as the snapshot itself.
+data/derived/
+
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

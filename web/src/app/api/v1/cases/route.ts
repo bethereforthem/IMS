@@ -14,6 +14,11 @@ export const GET = withAuth(async (req: NextRequest, { user }) => {
     const clearance_level = url.searchParams.get('clearance_level')
     const institution = url.searchParams.get('institution')
     const category = url.searchParams.get('category')
+    // "My Cases" means the cases this officer actually leads. `me` resolves to
+    // the caller from their token — a client must never be able to name another
+    // officer's id and read their caseload as if it were their own.
+    const leadParam = url.searchParams.get('lead_officer_id')
+    const lead_officer_id = leadParam === 'me' ? user.user_id : leadParam
     const q = (url.searchParams.get('q') ?? '').trim()
     const sortParam = url.searchParams.get('sort') ?? 'created_at'
     // Only these are allowed through as an ORDER BY — anything else falls back.
@@ -45,6 +50,12 @@ export const GET = withAuth(async (req: NextRequest, { user }) => {
     if (clearance_level) query = query.eq('clearance_level', clearance_level)
     if (category) query = query.eq('category', category)
     if (institution) query = query.eq('lead_institution', institution)
+    if (lead_officer_id) {
+      // Naming another officer explicitly is only meaningful within an
+      // institution you can already see, and the clearance and institution
+      // filters above still apply on top of this.
+      query = query.eq('lead_officer_id', lead_officer_id)
+    }
     if (q) {
       const safe = q.replace(/[,()*]/g, ' ').trim()
       if (safe) {

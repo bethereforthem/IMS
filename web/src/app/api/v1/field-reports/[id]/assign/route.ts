@@ -54,30 +54,10 @@ export const PATCH = withAuth(
 
       if (error || !data) return apiError('Update failed', 500)
 
-      const now = new Date().toISOString()
-
-      if (updatePayload.status === 'CLOSED') {
-        // Close any active/paused tracking sessions for this report
-        await supabase
-          .from('agent_tracking_sessions')
-          .update({ status: 'CLOSED', closed_at: now, closed_by: user.user_id })
-          .eq('field_report_id', id)
-          .in('status', ['ACTIVE', 'PAUSED'])
-      } else if (isReopening) {
-        // Investigation reopened: create a fresh ACTIVE session so the mobile
-        // agent can pick it up via GET /api/v1/agent-tracking/sessions/my
-        const agentId = (current as Record<string, unknown>).agent_id as string | null
-        if (agentId) {
-          await supabase
-            .from('agent_tracking_sessions')
-            .insert({
-              agent_id:        agentId,
-              field_report_id: id,
-              status:          'ACTIVE',
-              started_at:      now,
-            })
-        }
-      }
+      // Closing used to close the agent's live tracking session, and reopening
+      // used to start a fresh one. Both went with the subsystem in P08.
+      // `isReopening` is still computed and still audited: whether a closed
+      // investigation was restarted is a fact about the case.
 
       await logAudit({
         event_type: 'FIELD_REPORT_ASSIGNED',

@@ -7,6 +7,8 @@ import { format } from 'date-fns'
 import { Download, ShieldAlert, Users, Loader2, PlusCircle, Trash2 } from 'lucide-react'
 import clsx from 'clsx'
 import toast from 'react-hot-toast'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 interface AuditEntry {
   id: number
@@ -35,6 +37,7 @@ const actionBadge: Record<string, string> = {
 }
 
 export default function NISSAuditPage() {
+  const confirm = useConfirm()
   const { user } = useAuth()
   const [entries, setEntries] = useState<AuditEntry[]>([])
   const [total, setTotal] = useState(0)
@@ -62,6 +65,14 @@ export default function NISSAuditPage() {
   useEffect(() => { load() }, [load])
 
   const handleExport = async () => {
+    if (!await confirm({
+      title: 'Export the audit log as CSV?',
+      message: 'The export is a record of who did what, including names and badge '
+        + 'numbers. Once it is on your device it is outside the system’s control.',
+      confirmLabel: 'Export',
+      tone: 'download',
+    })) return
+
     setExporting(true)
     try {
       const params = new URLSearchParams({ export: 'csv', limit: '5000' })
@@ -80,6 +91,7 @@ export default function NISSAuditPage() {
       a.download = `audit_log_${new Date().toISOString().split('T')[0]}.csv`
       a.click()
       URL.revokeObjectURL(url)
+      toast.success('Audit log exported.')
     } catch {
       toast.error('Audit export failed. No file was downloaded.')
     }
@@ -95,7 +107,14 @@ export default function NISSAuditPage() {
       {/* Page header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">AUDIT LOG</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-white">AUDIT LOG</h1>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Every action taken in the system, with who did it, when, and from where. It exists so that access to these records can be accounted for afterwards. Nothing here can be edited or deleted."
+            />
+          </div>
           <p className="text-sm text-slate-400 mt-0.5">{user?.full_name} · {user?.clearance_level} clearance</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-800 px-3 py-1.5 rounded-lg">
@@ -170,14 +189,14 @@ export default function NISSAuditPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-800 text-left">
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Time</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Badge</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Institution</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Event</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Target</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">IP</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Time</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Badge</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Name</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Institution</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Event</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Target</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Action</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">IP</th>
               </tr>
             </thead>
             <tbody>
@@ -203,24 +222,24 @@ export default function NISSAuditPage() {
                   <td className="px-4 py-3 font-mono text-niss whitespace-nowrap">{e.actor_badge ?? '—'}</td>
                   <td className="px-4 py-3 text-slate-200 whitespace-nowrap">{e.actor_name ?? '—'}</td>
                   <td className="px-4 py-3">
-                    <span className="bg-slate-800 text-slate-300 text-[10px] px-2 py-0.5 rounded-full">
+                    <span className="bg-slate-800 text-slate-300 text-[12px] px-2 py-0.5 rounded-full">
                       {e.actor_institution ?? '—'}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-mono text-slate-400 text-[10px]">{e.event_type}</span>
+                    <span className="font-mono text-slate-400 text-[12px]">{e.event_type}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="font-mono text-slate-500 text-[10px]">
+                    <span className="font-mono text-slate-500 text-[12px]">
                       {e.target_type ? `${e.target_type}${e.target_id ? ` · ${String(e.target_id).slice(0, 8)}` : ''}` : '—'}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', actionBadge[e.action] ?? 'bg-slate-800 text-slate-400')}>
+                    <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', actionBadge[e.action] ?? 'bg-slate-800 text-slate-400')}>
                       {e.action}
                     </span>
                   </td>
-                  <td className="px-4 py-3 font-mono text-slate-600 text-[10px]">{e.ip_address ?? '—'}</td>
+                  <td className="px-4 py-3 font-mono text-slate-600 text-[12px]">{e.ip_address ?? '—'}</td>
                 </tr>
               ))}
             </tbody>

@@ -55,8 +55,10 @@ async function dbCountAtClearance(table, col, clearance, extraEq = {}) {
   check('forged token rejected',
     (await fetch(BASE + '/cases', { headers: { authorization: 'Bearer not.a.jwt' } })).status === 401)
 
-  const analystReads = ['/dashboard/stats', '/intelligence/events?limit=25', '/suspects?limit=25',
-    '/cases?limit=25', '/alerts?limit=25', '/ai-intelligence/predictions']
+  // `/dashboard/stats` and `/ai-intelligence/*` were removed with the AI module and
+  // the camera counters; the per-account dashboard replaced the former.
+  const analystReads = ['/dashboard/account', '/intelligence/events?limit=25', '/suspects?limit=25',
+    '/cases?limit=25', '/alerts?limit=25']
   for (const p of analystReads) {
     const r = await call('ANA', 'GET', p)
     check(`RIB_ANALYST GET ${p.split('?')[0]}`, r.status === 200, String(r.status))
@@ -131,9 +133,16 @@ async function dbCountAtClearance(table, col, clearance, extraEq = {}) {
   }
 
   console.log('\n=== 3. INTEL ANALYSIS (analyst dashboard sources) ===')
-  const dash = await call('ANA', 'GET', '/dashboard/stats')
+  const dash = await call('ANA', 'GET', '/dashboard/account')
   const { count: dbSuspects } = await db.from('suspects').select('*', { count: 'exact', head: true })
-  check('dashboard total_suspects matches DB', dash.json.total_suspects === dbSuspects, `api=${dash.json.total_suspects} db=${dbSuspects}`)
+  // The analyst is SECRET-cleared, so their visible total is at most the whole
+  // register — asserting equality would fail the moment a TOP_SECRET file exists,
+  // which is the clearance scoping working rather than a bug.
+  check('dashboard suspect total is within the clearance-scoped range',
+    dash.json.system?.suspects > 0 && dash.json.system.suspects <= dbSuspects,
+    `api=${dash.json.system?.suspects} db=${dbSuspects}`)
+  check('dashboard reports the account\'s own contribution',
+    typeof dash.json.mine?.suspects_registered === 'number')
   const hits = await call('ANA', 'GET', '/intelligence/events?limit=1&criminal_record_found=true')
   const expectedHits = await (async () => {
     const allowed = ['UNCLASSIFIED', 'CONFIDENTIAL']
@@ -181,57 +190,10 @@ async function dbCountAtClearance(table, col, clearance, extraEq = {}) {
     check('suspect read is audit-logged', (audited ?? []).length > 0)
   }
 
-  console.log('\n=== 5. AI INTELLIGENCE ===')
-  const ai = await call('ANA', 'GET', '/ai-intelligence/predictions')
-  check('analyst can read predictions', ai.status === 200, String(ai.status))
-  const { data: dbRun } = await db.from('ai_prediction_runs').select('id, status')
-    .eq('institution', 'RIB').eq('status', 'COMPLETED').order('completed_at', { ascending: false }).limit(1).maybeSingle()
-  if (dbRun) {
-    check('run served is the latest COMPLETED RIB run', ai.json.run?.id === dbRun.id, `api=${ai.json.run?.id?.slice(0, 8)} db=${dbRun.id.slice(0, 8)}`)
-    const { count: dbPreds } = await db.from('ai_predictions').select('*', { count: 'exact', head: true }).eq('run_id', dbRun.id)
-    check('prediction count matches DB', ai.json.predictions.length === dbPreds, `api=${ai.json.predictions.length} db=${dbPreds}`)
-    check('run reports the model it actually used', !!(ai.json.run?.claude_model ?? ai.json.run?.model_version))
-  }
-  const { data: newestPred } = await db.from('ai_predictions').select('valid_until').order('valid_until', { ascending: false }).limit(1).maybeSingle()
-  if (newestPred) {
-    const expectedStale = new Date(newestPred.valid_until).getTime() < Date.now()
-    check('expired predictions are flagged stale, not passed off as current',
-      ai.json.stale === expectedStale, `api.stale=${ai.json.stale} expected=${expectedStale}`)
-  }
-  // Feedback round-trip
-  if (ai.json.predictions.length > 0) {
-    const pid = ai.json.predictions[0].id
-    const fb = await call('ANA', 'POST', '/ai-intelligence/feedback', { prediction_id: pid, accurate: true })
-    check('feedback accepted', fb.status === 200 || fb.status === 201, String(fb.status))
-    const { data: fbRow } = await db.from('ai_prediction_feedback').select('*').eq('prediction_id', pid).limit(1).maybeSingle()
-    check('feedback persisted to the database', !!fbRow)
-    if (fbRow) await db.from('ai_prediction_feedback').delete().eq('id', fbRow.id)
-  }
-  check('RNP_PATROL cannot read AI predictions', (await call('PAT', 'GET', '/ai-intelligence/predictions')).status === 403)
-
-  // The analyzer writes WHO/WHEN/WHERE/HOW/CRIME_PREDICTIONS insights that the
-  // Crime Analysis tab renders. A CHECK constraint rejected them, and because
-  // every insight went in one batch, that discarded the operational insights
-  // too — leaving both AI tabs permanently empty.
-  const { data: aiRun } = await db.from('ai_prediction_runs').select('id, institution')
-    .eq('status', 'COMPLETED').limit(1).maybeSingle()
-  if (aiRun) {
-    const probe = (t) => ({
-      run_id: aiRun.id, institution: aiRun.institution, insight_type: t,
-      title: `__verify_${t}`, content: 'verification probe', priority: 'LOW',
-      expires_at: new Date(Date.now() + 3600e3).toISOString(),
-    })
-    const ANALYSIS_TYPES = ['WHO_ANALYSIS', 'WHEN_ANALYSIS', 'WHERE_ANALYSIS', 'HOW_ANALYSIS', 'CRIME_PREDICTIONS']
-    const rejected = []
-    for (const t of ANALYSIS_TYPES) {
-      const { error } = await db.from('ai_insight_cache').insert(probe(t))
-      if (error) rejected.push(t)
-    }
-    await db.from('ai_insight_cache').delete().like('title', '__verify_%')
-    check('ai_insight_cache accepts every insight type the analyzer writes',
-      rejected.length === 0,
-      rejected.length ? `rejected: ${rejected.join(', ')} — run database/migrations/20260807_ai_insight_types.sql` : 'all 5 accepted')
-  }
+  // Section 5 was AI Intelligence. That module has been removed — `ai_predictions`
+  // held one row and the layer shipped a baseline rather than a model — so the whole
+  // subsystem (pages, controller, service, permissions) no longer exists and there is
+  // nothing left here to assert.
 
   console.log('\n=== 6. CASES: search / filter / sort / paginate / detail ===')
   const cAll = await call('INV', 'GET', '/cases?limit=200')

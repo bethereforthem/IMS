@@ -66,7 +66,7 @@ function ShareModal({
         </div>
         <div className="p-5 space-y-4">
           <div className="rounded-lg border border-slate-800 bg-slate-800/50 px-3 py-2">
-            <p className="text-[10px] text-slate-500 uppercase font-semibold mb-0.5">Alert</p>
+            <p className="text-[12px] text-slate-500 uppercase font-semibold mb-0.5">Alert</p>
             <p className="text-xs font-medium text-white truncate">{stripFwdPrefix(alert.title)}</p>
           </div>
           <div>
@@ -287,29 +287,29 @@ export default function NISSAlertsPage() {
                   {/* Badges */}
                   <div className="flex items-start justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
+                      <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
                         {alert.severity}
                       </span>
                       {srcInst && INST_STYLE[srcInst] && (
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
+                        <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
                           {fwdFrom ? `↩ FROM ${INST_STYLE[srcInst].label}` : INST_STYLE[srcInst].label}
                         </span>
                       )}
                       {alert.requires_action && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400">
+                        <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-400">
                           Action Required
                         </span>
                       )}
                       {!isRead && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-niss/20 text-niss">Unread</span>
+                        <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-niss/20 text-niss">Unread</span>
                       )}
                       {sharedTo && (
-                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">
+                        <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">
                           ✓ Shared → {sharedTo}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-slate-500 flex-shrink-0">
+                    <span className="text-[13px] text-slate-500 flex-shrink-0">
                       {formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}
                     </span>
                   </div>

@@ -1,6 +1,6 @@
-﻿-- ============================================================================
+-- ============================================================================
 -- IMS v3.0 — Supabase Migration Script
--- Rwanda Intelligence Management System
+-- Sentinel — National Intelligence Platform
 -- Classification: RESTRICTED — Law Enforcement Use Only
 -- Target: https://euifbienxyqhgeqapajd.supabase.co
 --

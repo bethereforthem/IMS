@@ -71,10 +71,14 @@ export default function PatrolActivityPage() {
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Checks Today" value={totalChecks} icon={Activity} variant="default" sub="All verifications" />
-        <StatCard label="Records Found" value={recordsFound} icon={XCircle} variant="danger" sub="Alerts dispatched" />
-        <StatCard label="Clean Citizens" value={cleanCitizens} icon={CheckCircle} variant="ok" sub="Data discarded" />
-        <StatCard label="Reports Filed" value={reportsFiled} icon={FileText} variant="warn" sub="Officer reports" />
+        <StatCard label="Total Checks Today" value={totalChecks} icon={Activity} variant="default" sub="All verifications"
+          description="Every identity you looked up today, whatever the result. This is the count of times you asked the system about somebody." />
+        <StatCard label="Records Found" value={recordsFound} icon={XCircle} variant="danger" sub="Alerts dispatched"
+          description="Checks where the person turned out to have something on file. An alert was sent to the responsible service for each one." />
+        <StatCard label="Clean Citizens" value={cleanCitizens} icon={CheckCircle} variant="ok" sub="Data discarded"
+          description="Checks that came back with nothing on file. Their details are not kept — a clean check leaves no record of the person behind." />
+        <StatCard label="Reports Filed" value={reportsFiled} icon={FileText} variant="warn" sub="Officer reports"
+          description="Reports you wrote yourself, as opposed to checks you ran. These are your own observations entered into the system." />
       </div>
 
       {/* Timeline */}
@@ -126,7 +130,7 @@ export default function PatrolActivityPage() {
                   <div className="flex-1 min-w-0 pb-1">
                     <div className="flex flex-wrap items-center gap-2 mb-1.5">
                       <SourceTagBadge tag={e.source_tag} />
-                      <span className="text-[10px] text-slate-500">
+                      <span className="text-[12px] text-slate-500">
                         {formatDistanceToNow(new Date(e.created_at), { addSuffix: true })}
                         {' · '}
                         {format(new Date(e.created_at), 'MMM dd HH:mm')}
@@ -150,7 +154,7 @@ export default function PatrolActivityPage() {
       <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
         <div className="flex items-start gap-3">
           <Shield className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
-          <p className="text-[10px] text-slate-500 leading-relaxed">
+          <p className="text-[12px] text-slate-500 leading-relaxed">
             Law No. 058/2021 — Verification data for clean citizens is discarded immediately.
             GPS coordinates are captured only on a confirmed criminal record match.
             Officer activity logs are retained for audit purposes in accordance with RNP data retention policy.

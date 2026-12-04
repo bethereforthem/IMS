@@ -1,9 +1,12 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { StatCard } from '@/components/shared/StatCard'
+import { InfoDot, Tooltip } from '@/components/shared/Tooltip'
 import { InmateDetailModal } from '@/components/shared/InmateDetailModal'
 import { correctionsApi, apiErrorMessage } from '@/lib/api'
 import { generateCustodyPdf } from '@/lib/custody-pdf'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
 import { format, differenceInDays } from 'date-fns'
 import { Shield, Users, Clock, AlertTriangle, Download, Loader2, Search, ChevronLeft, ChevronRight } from 'lucide-react'
 import clsx from 'clsx'
@@ -24,12 +27,24 @@ const SORTS: { field: SortField; label: string }[] = [
 ]
 const PAGE_SIZE = 25
 
-const THREAT_LABEL: Record<number, { label: string; cls: string }> = {
-  1: { label: 'MINIMAL', cls: 'bg-green-950 text-green-400' },
-  2: { label: 'LOW',     cls: 'bg-yellow-950 text-yellow-400' },
-  3: { label: 'MEDIUM',  cls: 'bg-amber-950 text-amber-400' },
-  4: { label: 'HIGH',    cls: 'bg-orange-950 text-orange-400' },
-  5: { label: 'CRITICAL',cls: 'bg-red-950 text-red-400' },
+// Every badge on this page carries its meaning with it.
+//
+// "PRE_TRIAL" and "CRITICAL" are complete sentences to a corrections officer and
+// close to opaque to everyone else who has to read this roster — and a threat
+// rating in particular is routinely misread as a statement about guilt, which it
+// is not. The explanation travels with the badge rather than living in a legend
+// somewhere above the fold.
+const THREAT_LABEL: Record<number, { label: string; cls: string; desc: string }> = {
+  1: { label: 'MINIMAL', cls: 'bg-green-950 text-green-400',
+       desc: 'Handled normally. No special escort or supervision arrangements are required.' },
+  2: { label: 'LOW',     cls: 'bg-yellow-950 text-yellow-400',
+       desc: 'Routine handling, with ordinary care. Nothing on file suggests a raised risk.' },
+  3: { label: 'MEDIUM',  cls: 'bg-amber-950 text-amber-400',
+       desc: 'Handle with care and do not move this person alone. A rating, not a finding of guilt.' },
+  4: { label: 'HIGH',    cls: 'bg-orange-950 text-orange-400',
+       desc: 'Escorted movement only. The rating is about how this person must be handled safely — it is not a second sentence.' },
+  5: { label: 'CRITICAL',cls: 'bg-red-950 text-red-400',
+       desc: 'The highest rating. Never move or approach this person without the escort your facility requires.' },
 }
 const STATUS_CLS: Record<string, string> = {
   PRE_TRIAL:   'bg-blue-950 text-blue-400',
@@ -38,6 +53,14 @@ const STATUS_CLS: Record<string, string> = {
   TRANSFERRED: 'bg-cyan-950 text-cyan-400',
   ESCAPED:     'bg-red-950 text-red-400',
   DECEASED:    'bg-slate-800 text-slate-500',
+}
+const STATUS_DESC: Record<string, string> = {
+  PRE_TRIAL:   'Held while the case is still before the court. No verdict has been reached, so in law this person is not convicted of anything.',
+  SENTENCED:   'Convicted by a court and serving the sentence it handed down.',
+  RELEASED:    'No longer in custody. The record is kept as history; the person has left the facility.',
+  TRANSFERRED: 'Moved to another facility. That facility now holds the person and is responsible for them.',
+  ESCAPED:     'Left custody without authorisation and has not been recovered. Report any sighting immediately.',
+  DECEASED:    'Died while the record was open. The file is kept for the record and no longer describes anyone in custody.',
 }
 
 interface InmateRow {
@@ -54,6 +77,7 @@ interface InmateRow {
 }
 
 export default function InmatesPage() {
+  const confirm = useConfirm()
   const [search, setSearch] = useState('')
   const [appliedSearch, setAppliedSearch] = useState('')
   const [facility, setFacility] = useState('ALL')
@@ -121,13 +145,23 @@ export default function InmatesPage() {
 
   async function handleDownloadPdf(e: React.MouseEvent, id: string) {
     e.stopPropagation()
+
+    if (!await confirm({
+      title: 'Download this custody record as a PDF?',
+      message: 'A classified document leaves the system as a file on your device. You remain accountable for where it goes next.',
+      confirmLabel: 'Download',
+      tone: 'download',
+    })) return
+
     setDownloadingId(id)
     setPdfError(null)
     try {
       const r = await correctionsApi.get(id)
       await generateCustodyPdf(r.data as Record<string, unknown>)
+      notifySuccess('Custody record downloaded.')
     } catch (err) {
       setPdfError(apiErrorMessage(err, 'PDF generation failed'))
+      notifyError(err, 'PDF generation failed')
       setTimeout(() => setPdfError(null), 5000)
     } finally {
       setDownloadingId(null)
@@ -163,7 +197,13 @@ export default function InmatesPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">Inmate Roster</h1>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            {/* What the page is, for whoever opened it without being told. */}
+            <InfoDot
+              side="bottom"
+              label="What this page shows"
+              content="One card for each custody record. Click a card to open the full file. The coloured badges on the left say why the person is held and how they must be handled — rest on either badge to read what it means."
+            />
           </div>
           <p className="text-sm text-slate-400 mt-0.5">Rwanda Correctional Service — Custody Records</p>
         </div>
@@ -175,10 +215,14 @@ export default function InmatesPage() {
 
       {/* Stats — whole-table counts, independent of the page being viewed */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="In Custody" value={stats?.in_custody ?? '—'} icon={Users} variant="default" sub="All facilities" />
-        <StatCard label="Pre-Trial" value={stats?.pre_trial ?? '—'} icon={Clock} variant="warn" sub="Awaiting hearing" />
-        <StatCard label="Sentenced" value={stats?.sentenced ?? '—'} icon={Shield} variant="default" sub="Convicted and serving" />
-        <StatCard label="High Threat (≥4)" value={stats?.high_threat ?? '—'} icon={AlertTriangle} variant="danger" sub="Elevated risk inmates" />
+        <StatCard label="In Custody" value={stats?.in_custody ?? '—'} icon={Users} variant="default" sub="All facilities"
+          description="People held right now, across every facility. Anyone released, transferred out or deceased has already dropped out of this number." />
+        <StatCard label="Pre-Trial" value={stats?.pre_trial ?? '—'} icon={Clock} variant="warn" sub="Awaiting hearing"
+          description="People held while their case is still before the court. No verdict has been reached, so in law they are not convicted of anything." />
+        <StatCard label="Sentenced" value={stats?.sentenced ?? '—'} icon={Shield} variant="default" sub="Convicted and serving"
+          description="People convicted by a court and serving the sentence it handed down." />
+        <StatCard label="High Threat (≥4)" value={stats?.high_threat ?? '—'} icon={AlertTriangle} variant="danger" sub="Elevated risk inmates"
+          description="People rated 4 or 5 out of 5 on the threat scale. The rating is about how they must be handled and escorted — it is not a second sentence." />
       </div>
 
       {/* Filters */}
@@ -189,7 +233,7 @@ export default function InmatesPage() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name or IMS reference…"
+              placeholder="Search by name or file reference…"
               className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-rcs/50"
             />
           </div>
@@ -316,17 +360,22 @@ export default function InmatesPage() {
                 <div className="flex sm:flex-col items-center sm:items-start gap-3 sm:gap-2 sm:w-28 shrink-0">
                   <Shield className={clsx('h-6 w-6',
                     threatLevel >= 4 ? 'text-red-500' : threatLevel === 3 ? 'text-amber-500' : 'text-green-500')} />
-                  <span className={clsx(
-                    'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
-                    STATUS_CLS[String(r.status ?? '')] ?? 'bg-slate-800 text-slate-400'
-                  )}>
-                    {String(r.status ?? '—').replace('_', ' ')}
-                  </span>
-                  <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
-                    threatInfo?.cls ?? 'bg-slate-800 text-slate-400')}>
-                    {threatInfo?.label ?? 'UNRATED'}
-                  </span>
-                  <span className="text-[10px] text-slate-500">
+                  <Tooltip content={STATUS_DESC[String(r.status ?? '')] ?? 'No custody status has been recorded for this person.'}>
+                    <span className={clsx(
+                      'text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help',
+                      STATUS_CLS[String(r.status ?? '')] ?? 'bg-slate-800 text-slate-400'
+                    )}>
+                      {String(r.status ?? '—').replace('_', ' ')}
+                    </span>
+                  </Tooltip>
+                  <Tooltip content={threatInfo?.desc
+                    ?? 'Nobody has rated how this person must be handled yet. Treat that as unknown, not as safe.'}>
+                    <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help',
+                      threatInfo?.cls ?? 'bg-slate-800 text-slate-400')}>
+                      {threatInfo?.label ?? 'UNRATED'}
+                    </span>
+                  </Tooltip>
+                  <span className="text-[12px] text-slate-500">
                     {r.threat_level != null ? `Threat ${r.threat_level}/5` : 'No rating'}
                   </span>
                 </div>
@@ -335,14 +384,14 @@ export default function InmatesPage() {
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div>
                     <p className="text-sm font-bold text-white">{r.full_name ?? 'Unknown'}</p>
-                    <p className="text-[11px] font-mono text-rcs mt-0.5">{r.ims_reference ?? '—'}</p>
+                    <p className="text-[13px] font-mono text-rcs mt-0.5">{r.ims_reference ?? '—'}</p>
                   </div>
                   <div className="flex flex-wrap gap-2 mt-1">
-                    <span className="text-[10px] font-medium bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
+                    <span className="text-[12px] font-medium bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
                       {r.facility ?? 'Unassigned facility'}
                     </span>
                     {r.cell_block && (
-                      <span className="text-[10px] font-medium bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
+                      <span className="text-[12px] font-medium bg-slate-800 text-slate-300 px-2 py-0.5 rounded">
                         Cell {r.cell_block}
                       </span>
                     )}
@@ -353,25 +402,25 @@ export default function InmatesPage() {
                       <span className="text-white font-medium">{r.sentence_years} years</span>
                     </p>
                   )}
-                  <p className="text-[10px] text-slate-600 mt-1">Click to view full record</p>
+                  <p className="text-[12px] text-slate-600 mt-1">Click to view full record</p>
                 </div>
 
                 {/* Right — dates */}
                 <div className="sm:w-52 shrink-0 space-y-2 text-xs">
                   <div>
-                    <p className="text-[10px] uppercase text-slate-500 font-semibold mb-0.5">Intake Date</p>
+                    <p className="text-[12px] uppercase text-slate-500 font-semibold mb-0.5">Intake Date</p>
                     <p className="text-slate-300">{validIntake ? format(intakeDate!, 'dd MMM yyyy') : '—'}</p>
-                    <p className="text-[10px] text-slate-500">
+                    <p className="text-[12px] text-slate-500">
                       {intakeDays !== null ? `${intakeDays} days ago` : '—'}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase text-slate-500 font-semibold mb-0.5">Next Review</p>
+                    <p className="text-[12px] uppercase text-slate-500 font-semibold mb-0.5">Next Review</p>
                     <p className={clsx('font-medium',
                       reviewOverdue ? 'text-red-400' : reviewSoon ? 'text-amber-400' : 'text-slate-300')}>
                       {validReview ? format(reviewDate!, 'dd MMM yyyy') : '—'}
                     </p>
-                    <p className={clsx('text-[10px]',
+                    <p className={clsx('text-[12px]',
                       reviewOverdue ? 'text-red-500' : reviewSoon ? 'text-amber-500' : 'text-slate-500')}>
                       {reviewDays === null
                         ? 'No review scheduled'
@@ -384,7 +433,7 @@ export default function InmatesPage() {
                   <button
                     onClick={e => handleDownloadPdf(e, r.id)}
                     disabled={downloadingId === r.id}
-                    className="flex items-center gap-1.5 mt-2 px-2.5 py-1.5 rounded-lg bg-amber-900/40 hover:bg-amber-800/60 text-amber-300 hover:text-white transition text-[10px] font-medium disabled:opacity-50 w-full justify-center"
+                    className="flex items-center gap-1.5 mt-2 px-2.5 py-1.5 rounded-lg bg-amber-900/40 hover:bg-amber-800/60 text-amber-300 hover:text-white transition text-[12px] font-medium disabled:opacity-50 w-full justify-center"
                   >
                     {downloadingId === r.id
                       ? <Loader2 className="h-3 w-3 animate-spin" />

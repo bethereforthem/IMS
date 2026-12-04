@@ -15,6 +15,7 @@ import clsx from 'clsx'
 import { format } from 'date-fns'
 import LocationSelector from '@/components/shared/LocationSelector'
 import { rwLocationFrom } from '@/lib/rw-locations'
+import { AsyncButton } from '@/components/shared/AsyncButton'
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -112,7 +113,7 @@ interface ReportState {
 
 const INP = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500/20'
 const SEL = INP + ' cursor-pointer'
-const LBL = 'block text-[11px] font-medium text-slate-400 mb-1 uppercase tracking-wide'
+const LBL = 'block text-[13px] font-medium text-slate-400 mb-1 uppercase tracking-wide'
 const G2 = 'grid grid-cols-1 sm:grid-cols-2 gap-3'
 const G3 = 'grid grid-cols-1 sm:grid-cols-3 gap-3'
 
@@ -174,7 +175,7 @@ function PersonForm({
             {person.full_name.trim() || `${label} ${index + 1}`}
           </span>
           {person.party_status && (
-            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">
+            <span className="text-[12px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 shrink-0">
               {person.party_status}
             </span>
           )}
@@ -209,7 +210,7 @@ function PersonForm({
               ) : (
                 <label className="flex flex-col items-center justify-center h-24 w-[74px] cursor-pointer rounded-lg border-2 border-dashed border-slate-600 bg-slate-800/60 hover:border-teal-500 hover:bg-teal-950/20 transition gap-1.5 select-none">
                   <User className="h-7 w-7 text-slate-500" />
-                  <span className="text-[9px] text-slate-500 text-center px-1 leading-tight">Add<br/>Photo</span>
+                  <span className="text-[11px] text-slate-500 text-center px-1 leading-tight">Add<br/>Photo</span>
                   <input type="file" accept="image/*" className="hidden"
                     onChange={e => {
                       const file = e.target.files?.[0]
@@ -804,10 +805,10 @@ export default function InvestigationReportPage() {
             {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             Save Draft
           </button>
-          <button onClick={handlePrint}
+          <AsyncButton busyLabel="Building the PDF…" onClick={handlePrint}
             className="flex items-center gap-1.5 rounded-lg border border-teal-700/50 bg-teal-900/20 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:bg-teal-900/40 transition">
             <Printer className="h-3.5 w-3.5" /> Download PDF
-          </button>
+          </AsyncButton>
           <button
             onClick={handleSubmit}
             disabled={saving || submitDone}
@@ -829,7 +830,7 @@ export default function InvestigationReportPage() {
 
       {/* ── Progress bar ── */}
       <div className="no-print">
-        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+        <div className="flex items-center justify-between text-[13px] text-slate-500 mb-1.5">
           <span className="font-medium">Report Completion</span>
           <span className={clsx('font-bold', completion >= 80 ? 'text-teal-400' : completion >= 50 ? 'text-amber-400' : 'text-slate-400')}>
             {completion}%
@@ -848,7 +849,7 @@ export default function InvestigationReportPage() {
       <div className="flex gap-1.5 overflow-x-auto pb-1 no-print">
         {NAV_SECTIONS.map(s => (
           <a key={s.id} href={`#${s.id}`}
-            className="shrink-0 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white transition whitespace-nowrap">
+            className="shrink-0 text-[13px] font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white transition whitespace-nowrap">
             {s.label}
           </a>
         ))}
@@ -1057,7 +1058,7 @@ export default function InvestigationReportPage() {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-slate-200">VIII. Crime Summary</label>
-              <span className="text-[11px] text-slate-500">{report.crime_summary.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.crime_summary.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Describe in detail how the crime was committed.</p>
             <textarea value={report.crime_summary}
@@ -1069,7 +1070,7 @@ export default function InvestigationReportPage() {
           <div className="border-t border-slate-800 pt-5">
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-slate-200">IX. Charge Summary</label>
-              <span className="text-[11px] text-slate-500">{report.charge_summary.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.charge_summary.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Summarize charges against the suspect(s).</p>
             <textarea value={report.charge_summary}
@@ -1081,7 +1082,7 @@ export default function InvestigationReportPage() {
           <div className="border-t border-slate-800 pt-5">
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-slate-200">X. Investigation Findings</label>
-              <span className="text-[11px] text-slate-500">{report.investigation_findings.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.investigation_findings.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Conclusions reached by investigators and intelligence analysis.</p>
             <textarea value={report.investigation_findings}
@@ -1190,7 +1191,7 @@ export default function InvestigationReportPage() {
           </div>
 
           <div className="text-center shrink-0">
-            <p className="text-[11px] text-slate-500 mb-2 uppercase tracking-wide">Digital Signature</p>
+            <p className="text-[13px] text-slate-500 mb-2 uppercase tracking-wide">Digital Signature</p>
             {signatureDataUrl ? (
               <div className="relative">
                 <img src={signatureDataUrl} alt="Signature" className="h-20 w-48 object-contain rounded-lg border border-teal-700 bg-slate-800/40" />
@@ -1224,10 +1225,10 @@ export default function InvestigationReportPage() {
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             Save Draft
           </button>
-          <button onClick={handlePrint}
+          <AsyncButton busyLabel="Building the PDF…" onClick={handlePrint}
             className="flex items-center gap-1.5 rounded-lg border border-teal-700/50 bg-teal-900/20 px-4 py-2 text-sm font-semibold text-teal-300 hover:bg-teal-900/40 transition">
             <Printer className="h-4 w-4" /> Download PDF
-          </button>
+          </AsyncButton>
           <button
             onClick={handleSubmit}
             disabled={saving || submitDone}

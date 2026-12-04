@@ -130,7 +130,7 @@ export default function PatrolCheckPage() {
             <div className="h-1.5 w-1.5 rounded-full bg-patrol animate-pulse" />
             Village Leader
           </div>
-          <div className={clsx('flex items-center gap-1.5 text-[10px] font-mono', gpsColor)}>
+          <div className={clsx('flex items-center gap-1.5 text-[12px] font-mono', gpsColor)}>
             <MapPin className="h-3 w-3" />
             {gpsLabel}
           </div>
@@ -181,7 +181,7 @@ export default function PatrolCheckPage() {
                 )}
               />
               {nidError && <p className="text-xs text-red-400 mt-1.5">{nidError}</p>}
-              <p className="text-[10px] text-slate-500 mt-1">{nid.length}/16 digits</p>
+              <p className="text-[12px] text-slate-500 mt-1">{nid.length}/16 digits</p>
             </div>
             <button
               onClick={handleNidVerify}
@@ -212,17 +212,17 @@ export default function PatrolCheckPage() {
               {/* Classification */}
               {result.classification && (
                 <div className="border-t border-red-900/40 pt-4 space-y-3">
-                  <p className="text-[10px] uppercase text-red-400/60 font-semibold tracking-widest">Criminal Classification</p>
+                  <p className="text-[12px] uppercase text-red-400/60 font-semibold tracking-widest">Criminal Classification</p>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div className="rounded-lg bg-slate-900/60 px-3 py-2">
-                      <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Status</p>
+                      <p className="text-[12px] text-slate-500 uppercase tracking-wide mb-1">Status</p>
                       <p className="text-xs font-bold text-red-400">
                         {STATUS_LABEL[result.classification.status] ?? result.classification.status}
                       </p>
                     </div>
                     <div className="rounded-lg bg-slate-900/60 px-3 py-2">
-                      <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Threat Level</p>
+                      <p className="text-[12px] text-slate-500 uppercase tracking-wide mb-1">Threat Level</p>
                       <p className={clsx(
                         'text-xs font-bold font-mono',
                         THREAT_COLORS[result.classification.threat_level] ?? 'text-slate-300'
@@ -233,7 +233,7 @@ export default function PatrolCheckPage() {
                   </div>
 
                   <div className="rounded-lg bg-slate-900/60 px-3 py-2">
-                    <p className="text-[10px] text-slate-500 uppercase tracking-wide mb-1">Owning Institution</p>
+                    <p className="text-[12px] text-slate-500 uppercase tracking-wide mb-1">Owning Institution</p>
                     <p className="text-xs font-semibold text-slate-300">{result.classification.owning_institution}</p>
                   </div>
                 </div>
@@ -242,12 +242,12 @@ export default function PatrolCheckPage() {
               {/* Alert sent confirmation */}
               <div className="flex items-center gap-2 rounded-lg bg-amber-950/30 border border-amber-800/30 px-3 py-2">
                 <Radio className="h-3.5 w-3.5 text-amber-400 animate-pulse shrink-0" />
-                <p className="text-[11px] text-amber-300 font-medium">
+                <p className="text-[13px] text-amber-300 font-medium">
                   CRITICAL alert dispatched to RNP Command automatically
                 </p>
               </div>
 
-              <p className="text-[10px] text-red-500/50 text-right">Result auto-clears in 12 seconds</p>
+              <p className="text-[12px] text-red-500/50 text-right">Result auto-clears in 12 seconds</p>
             </div>
           )}
 
@@ -261,7 +261,7 @@ export default function PatrolCheckPage() {
                   <p className="text-xs text-green-300/60 mt-1">
                     This person has no criminal record. Data has been discarded immediately per privacy law.
                   </p>
-                  <p className="text-[10px] text-green-500/40 mt-2">Result auto-clears in 12 seconds</p>
+                  <p className="text-[12px] text-green-500/40 mt-2">Result auto-clears in 12 seconds</p>
                 </div>
               </div>
             </div>
@@ -271,7 +271,7 @@ export default function PatrolCheckPage() {
           <div className="rounded-xl border border-slate-800 bg-slate-900/50 p-4">
             <div className="flex items-start gap-2">
               <Shield className="h-4 w-4 text-slate-500 shrink-0 mt-0.5" />
-              <p className="text-[10px] text-slate-500 leading-relaxed">
+              <p className="text-[12px] text-slate-500 leading-relaxed">
                 Results for citizens without criminal records are immediately discarded. No identity data is stored.
                 Law No. 058/2021 — identity data may only be retained when a criminal record match is confirmed.
                 {gpsStatus === 'ready' && ' GPS location is automatically shared with RNP when a record is found.'}
@@ -346,7 +346,7 @@ export default function PatrolCheckPage() {
           <div className="rounded-xl border border-amber-800/30 bg-amber-950/10 p-4">
             <div className="flex items-start gap-2">
               <AlertTriangle className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-              <p className="text-[10px] text-amber-500/80 leading-relaxed">
+              <p className="text-[12px] text-amber-500/80 leading-relaxed">
                 Face scan requires DIV biometric hardware integration. The scan above is a simulator only —
                 in production, biometric data is processed on-device and never transmitted without a positive match.
               </p>

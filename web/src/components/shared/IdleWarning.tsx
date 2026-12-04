@@ -51,7 +51,7 @@ export function IdleWarning({ secondsLeft, onKeepAlive, onLogout }: Props) {
           <div className="flex flex-col items-center py-4">
             <div className="relative flex h-24 w-24 items-center justify-center">
               <svg className="absolute inset-0 -rotate-90" viewBox="0 0 96 96">
-                <circle cx="48" cy="48" r="42" fill="none" stroke="#1e293b" strokeWidth="6" />
+                <circle cx="48" cy="48" r="42" fill="none" className="stroke-slate-800" strokeWidth="6" />
                 <circle
                   cx="48" cy="48" r="42" fill="none"
                   stroke={urgent ? '#ef4444' : '#22c55e'}
@@ -66,7 +66,7 @@ export function IdleWarning({ secondsLeft, onKeepAlive, onLogout }: Props) {
                 <p className={`text-3xl font-black tabular-nums ${urgent ? 'text-red-400' : 'text-white'}`}>
                   {secondsLeft}
                 </p>
-                <p className="text-[9px] text-slate-500 uppercase tracking-widest font-mono">sec</p>
+                <p className="text-[11px] text-slate-500 uppercase tracking-widest font-mono">sec</p>
               </div>
             </div>
             <p className="text-xs text-slate-500 mt-2 font-mono tracking-wider">

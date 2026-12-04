@@ -14,6 +14,7 @@ import clsx from 'clsx'
 import { format } from 'date-fns'
 import LocationSelector from '@/components/shared/LocationSelector'
 import { rwLocationFrom } from '@/lib/rw-locations'
+import { AsyncButton } from '@/components/shared/AsyncButton'
 
 // ─── Unique ID helper ────────────────────────────────────────────────────────
 const uid = () => `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
@@ -118,7 +119,7 @@ const DOC_TYPES = [
 
 const INP = 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500/20'
 const SEL = INP + ' cursor-pointer'
-const LBL = 'block text-[11px] font-medium text-slate-400 mb-1 uppercase tracking-wide'
+const LBL = 'block text-[13px] font-medium text-slate-400 mb-1 uppercase tracking-wide'
 const G2 = 'grid grid-cols-1 sm:grid-cols-2 gap-3'
 const G3 = 'grid grid-cols-1 sm:grid-cols-3 gap-3'
 const G4 = 'grid grid-cols-2 sm:grid-cols-4 gap-3'
@@ -145,7 +146,7 @@ function SectionCard({
           </div>
           <div>
             <span className="text-sm font-bold text-white">{title}</span>
-            {subtitle && <p className="text-[11px] text-slate-500 mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-[13px] text-slate-500 mt-0.5">{subtitle}</p>}
           </div>
           {badge !== undefined && (
             <span className={clsx('text-xs font-bold px-2 py-0.5 rounded-full', color.replace('text-', 'bg-').replace('400', '950'), color)}>
@@ -185,13 +186,13 @@ function PersonForm({
         <button type="button" onClick={() => setOpen(o => !o)}
           className="flex items-center gap-2 flex-1 text-left min-w-0">
           <div className={`h-6 w-6 rounded-full bg-${accent}-900/50 border border-${accent}-700/40 flex items-center justify-center shrink-0`}>
-            <span className={`text-[10px] font-bold text-${accent}-400`}>{index + 1}</span>
+            <span className={`text-[12px] font-bold text-${accent}-400`}>{index + 1}</span>
           </div>
           <span className="text-xs font-semibold text-slate-200 truncate">
             {person.full_name.trim() || `${label} ${index + 1}`}
           </span>
           {person.party_status && (
-            <span className={`text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-${accent}-950 text-${accent}-400 shrink-0`}>
+            <span className={`text-[12px] uppercase font-bold px-1.5 py-0.5 rounded bg-${accent}-950 text-${accent}-400 shrink-0`}>
               {person.party_status}
             </span>
           )}
@@ -226,7 +227,7 @@ function PersonForm({
               ) : (
                 <label className="flex flex-col items-center justify-center h-24 w-[74px] cursor-pointer rounded-lg border-2 border-dashed border-slate-600 bg-slate-800/60 hover:border-teal-500 hover:bg-teal-950/20 transition gap-1.5 select-none">
                   <User className="h-7 w-7 text-slate-500" />
-                  <span className="text-[9px] text-slate-500 text-center px-1 leading-tight">Add<br/>Photo</span>
+                  <span className="text-[11px] text-slate-500 text-center px-1 leading-tight">Add<br/>Photo</span>
                   <input type="file" accept="image/*" className="hidden"
                     onChange={e => {
                       const file = e.target.files?.[0]
@@ -838,13 +839,13 @@ export default function NewCasePage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-[11px] text-slate-500 hidden sm:block">
+          <span className="text-[13px] text-slate-500 hidden sm:block">
             Auto-saved · {completion}% complete
           </span>
-          <button onClick={handlePrint}
+          <AsyncButton busyLabel="Building the PDF…" onClick={handlePrint}
             className="flex items-center gap-1.5 rounded-lg border border-teal-700/50 bg-teal-900/20 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:bg-teal-900/40 transition">
             <Printer className="h-3.5 w-3.5" /> PDF
-          </button>
+          </AsyncButton>
           <button
             onClick={() => handleSubmit('DRAFT')}
             disabled={submitting}
@@ -864,7 +865,7 @@ export default function NewCasePage() {
 
       {/* ── Progress ── */}
       <div className="no-print">
-        <div className="flex items-center justify-between text-[11px] text-slate-500 mb-1.5">
+        <div className="flex items-center justify-between text-[13px] text-slate-500 mb-1.5">
           <span className="font-medium">Report Completion</span>
           <span className={clsx('font-bold', completion >= 80 ? 'text-teal-400' : completion >= 50 ? 'text-amber-400' : 'text-slate-400')}>
             {completion}%
@@ -892,7 +893,7 @@ export default function NewCasePage() {
       <div className="flex gap-1.5 overflow-x-auto pb-1 no-print">
         {NAV.map(n => (
           <a key={n.id} href={`#${n.id}`}
-            className="shrink-0 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white transition whitespace-nowrap">
+            className="shrink-0 text-[13px] font-semibold px-3 py-1.5 rounded-lg bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-white transition whitespace-nowrap">
             {n.label}
           </a>
         ))}
@@ -1186,7 +1187,7 @@ export default function NewCasePage() {
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-white">VIII. Crime Summary *</label>
-              <span className="text-[11px] text-slate-500">{report.crime_summary.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.crime_summary.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Describe in detail how the crime was committed.</p>
             <textarea value={report.crime_summary}
@@ -1198,7 +1199,7 @@ export default function NewCasePage() {
           <div className="border-t border-slate-800 pt-5">
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-white">IX. Charge Summary *</label>
-              <span className="text-[11px] text-slate-500">{report.charge_summary.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.charge_summary.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Summarize all charges against the suspect(s).</p>
             <textarea value={report.charge_summary}
@@ -1210,7 +1211,7 @@ export default function NewCasePage() {
           <div className="border-t border-slate-800 pt-5">
             <div className="flex items-center justify-between mb-1">
               <label className="text-sm font-bold text-white">X. Investigation Findings *</label>
-              <span className="text-[11px] text-slate-500">{report.investigation_findings.length} chars</span>
+              <span className="text-[13px] text-slate-500">{report.investigation_findings.length} chars</span>
             </div>
             <p className="text-xs text-slate-500 mb-2">Conclusions reached by investigators and intelligence analysis.</p>
             <textarea value={report.investigation_findings}
@@ -1307,33 +1308,33 @@ export default function NewCasePage() {
         <div className="flex flex-col sm:flex-row items-start gap-6">
           <div className="grid grid-cols-2 gap-x-8 gap-y-2.5 text-xs flex-1">
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Investigator Name</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Investigator Name</span>
               <p className="text-slate-200 font-semibold mt-0.5">{user?.full_name ?? '—'}</p>
             </div>
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Rank / Role</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Rank / Role</span>
               <p className="text-slate-200 font-semibold mt-0.5">{user?.role?.replace(/_/g, ' ') ?? '—'}</p>
             </div>
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Badge Number</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Badge Number</span>
               <p className="text-slate-200 font-mono mt-0.5">{user?.badge_number ?? '—'}</p>
             </div>
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Institution</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Institution</span>
               <p className="text-slate-200 font-semibold mt-0.5">{user?.institution ?? '—'}</p>
             </div>
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Report Date</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Report Date</span>
               <p className="text-slate-200 mt-0.5">{format(new Date(), 'dd MMM yyyy')}</p>
             </div>
             <div>
-              <span className="text-slate-500 uppercase tracking-wide text-[10px]">Time</span>
+              <span className="text-slate-500 uppercase tracking-wide text-[12px]">Time</span>
               <p className="text-slate-200 mt-0.5">{format(new Date(), 'HH:mm')}</p>
             </div>
           </div>
 
           <div className="text-center shrink-0">
-            <p className="text-[11px] text-slate-500 mb-2 uppercase tracking-wide">Digital Signature</p>
+            <p className="text-[13px] text-slate-500 mb-2 uppercase tracking-wide">Digital Signature</p>
             {signatureName ? (
               <div className="flex flex-col items-center gap-1">
                 <div className="flex items-center gap-1.5 rounded-lg border border-teal-700/40 bg-teal-950/20 px-3 py-2">
@@ -1381,10 +1382,10 @@ export default function NewCasePage() {
               : `${completion}% complete — fill required fields before submitting`}
           </span>
           <div className="flex items-center gap-2 ml-auto">
-            <button onClick={handlePrint}
+            <AsyncButton busyLabel="Building the PDF…" onClick={handlePrint}
               className="flex items-center gap-1.5 rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-400 hover:bg-slate-800 transition">
               <Printer className="h-4 w-4" /> Print / PDF
-            </button>
+            </AsyncButton>
             <button
               onClick={() => handleSubmit('DRAFT')}
               disabled={submitting}

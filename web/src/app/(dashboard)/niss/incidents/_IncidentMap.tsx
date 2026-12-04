@@ -4,11 +4,16 @@ import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
 import { formatDistanceToNow } from 'date-fns'
-import type { WebFieldReport, ActiveAgent } from '@/lib/api'
+import type { WebFieldReport } from '@/lib/api'
 
+/**
+ * The live field-agent pin layer was removed in P08 — it plotted OFFICERS from
+ * their tracking sessions. The incident layer stays: it plots the INCIDENTS they
+ * reported, which is the mission. `report.agent_name` below is still shown; that
+ * is the filer's name on the report, not a tracked position.
+ */
 export interface IncidentMapProps {
   reports: WebFieldReport[]
-  agents: ActiveAgent[]
   onSelectReport: (r: WebFieldReport) => void
 }
 
@@ -19,47 +24,27 @@ const PRIORITY_COLOR: Record<string, string> = {
   LOW:      '#22c55e',
 }
 
-const INST_COLOR: Record<string, string> = {
-  NISS:    '#a855f7',
-  RNP:     '#3b82f6',
-  RDF:     '#22c55e',
-  RIB:     '#e11d48',
-  RCS:     '#64748b',
-}
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LeafletMap = any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LayerGroup = any
 
-// Inject emergency pin keyframes + dark control styling once per page load
+// Inject dark control styling once per page load. The emergency-pin keyframes
+// that lived here went with the SOS pin in P08.
 let _mapCssInjected = false
 function injectMapKeyframes() {
   if (_mapCssInjected || typeof document === 'undefined') return
   const style = document.createElement('style')
   style.textContent = `
-    @keyframes sos-pulse-ring {
-      0%   { box-shadow: 0 0 0 0 rgba(239,68,68,0.85), 0 0 18px rgba(239,68,68,0.5); }
-      65%  { box-shadow: 0 0 0 14px rgba(239,68,68,0), 0 0 18px rgba(239,68,68,0.5); }
-      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0), 0 0 18px rgba(239,68,68,0.5); }
-    }
-    .sos-map-pin { animation: sos-pulse-ring 1.1s ease-in-out infinite !important; }
-    @keyframes rescue-pulse-ring {
-      0%   { box-shadow: 0 0 0 0 rgba(245,158,11,0.9), 0 0 20px rgba(245,158,11,0.6); }
-      65%  { box-shadow: 0 0 0 16px rgba(245,158,11,0), 0 0 20px rgba(245,158,11,0.6); }
-      100% { box-shadow: 0 0 0 0 rgba(245,158,11,0), 0 0 20px rgba(245,158,11,0.6); }
-    }
-    .rescue-map-pin { animation: rescue-pulse-ring 1.0s ease-in-out infinite !important; }
-
     /* Match the dark chrome the other operational maps use */
     .incident-map .leaflet-control-zoom a,
     .incident-map .leaflet-control-fullscreen a {
-      background:#1e293b !important; color:#cbd5e1 !important;
-      border-color:#334155 !important;
+      background:rgb(var(--c-slate-800)) !important; color:rgb(var(--c-slate-300)) !important;
+      border-color:rgb(var(--c-slate-700)) !important;
     }
     .incident-map .leaflet-control-zoom a:hover,
     .incident-map .leaflet-control-fullscreen a:hover {
-      background:#334155 !important; color:#fff !important;
+      background:rgb(var(--c-slate-700)) !important; color:#fff !important;
     }
     .incident-map .leaflet-control-fullscreen a {
       font-size:16px; line-height:26px; text-align:center;
@@ -67,19 +52,19 @@ function injectMapKeyframes() {
       font-weight:700;
     }
     .incident-map .leaflet-control-layers {
-      background:#0f172a !important; color:#cbd5e1 !important;
-      border:1px solid #334155 !important; border-radius:6px !important;
+      background:rgb(var(--c-slate-900)) !important; color:rgb(var(--c-slate-300)) !important;
+      border:1px solid rgb(var(--c-slate-700)) !important; border-radius:6px !important;
     }
     .incident-map .leaflet-control-layers-expanded { padding:8px 10px !important; }
     .incident-map .leaflet-control-layers label { font-size:11px; margin-bottom:2px; }
-    .incident-map .leaflet-control-layers-separator { border-top:1px solid #334155 !important; }
+    .incident-map .leaflet-control-layers-separator { border-top:1px solid rgb(var(--c-slate-700)) !important; }
     .incident-map .leaflet-control-attribution {
-      background:rgba(15,23,42,0.75) !important; color:#64748b !important;
+      background:rgba(15,23,42,0.75) !important; color:rgb(var(--c-slate-500)) !important;
     }
-    .incident-map .leaflet-control-attribution a { color:#94a3b8 !important; }
+    .incident-map .leaflet-control-attribution a { color:rgb(var(--c-slate-400)) !important; }
     .incident-map .leaflet-control-scale-line {
-      background:rgba(15,23,42,0.75) !important; color:#cbd5e1 !important;
-      border-color:#475569 !important;
+      background:rgba(15,23,42,0.75) !important; color:rgb(var(--c-slate-300)) !important;
+      border-color:rgb(var(--c-slate-600)) !important;
     }
     .incident-map .leaflet-popup-content-wrapper {
       border-radius:4px !important; box-shadow:0 4px 20px rgba(0,0,0,0.5) !important;
@@ -90,11 +75,10 @@ function injectMapKeyframes() {
   _mapCssInjected = true
 }
 
-export default function IncidentMap({ reports, agents, onSelectReport }: IncidentMapProps) {
+export default function IncidentMap({ reports, onSelectReport }: IncidentMapProps) {
   const divRef             = useRef<HTMLDivElement>(null)
   const mapRef             = useRef<LeafletMap>(null)
   const reportLayerRef     = useRef<LayerGroup>(null)
-  const agentLayerRef      = useRef<LayerGroup>(null)
   const fullscreenBtnRef   = useRef<HTMLAnchorElement | null>(null)
   // Held in a ref so the Leaflet control (created once) always calls the
   // current toggle rather than a stale closure.
@@ -183,13 +167,11 @@ export default function IncidentMap({ reports, agents, onSelectReport }: Inciden
       initialLayer.addTo(map)
 
       const reportLayer = L.layerGroup().addTo(map)
-      const agentLayer  = L.layerGroup().addTo(map)
       reportLayerRef.current = reportLayer
-      agentLayerRef.current  = agentLayer
 
       L.control.layers(
         baseLayers as never,
-        { '📍 Incident Reports': reportLayer, '📡 Field Agents GPS': agentLayer } as never,
+        { '📍 Incident Reports': reportLayer } as never,
         { position: 'topright', collapsed: true },
       ).addTo(map)
 
@@ -229,7 +211,6 @@ export default function IncidentMap({ reports, agents, onSelectReport }: Inciden
         mapRef.current = null
       }
       reportLayerRef.current = null
-      agentLayerRef.current  = null
       fullscreenBtnRef.current = null
       setMapReady(false)
     }
@@ -242,71 +223,40 @@ export default function IncidentMap({ reports, agents, onSelectReport }: Inciden
       reportLayerRef.current?.clearLayers()
       reports.forEach(r => {
         if (r.location_lat == null || r.location_lng == null) return
-        const isSOS     = r.title.startsWith('🚨')
-        const isRescue  = r.title.startsWith('🆘')
-        const color     = PRIORITY_COLOR[r.priority] ?? '#94a3b8'
+        // The 🆘 pin variant keyed off a report title an SOS generated. Nothing
+        // generates those any more (P08); a historical one now draws as the
+        // CRITICAL-priority incident it always also was.
+        const color = PRIORITY_COLOR[r.priority] ?? '#94a3b8'
 
-        const icon = isSOS
-          ? L.divIcon({
-              className: '',
-              html: `
-                <div class="sos-map-pin" style="
-                  width:40px;height:40px;border-radius:50%;
-                  background:#dc2626;border:3px solid #fff;
-                  display:flex;align-items:center;justify-content:center;
-                  font-size:18px;z-index:9999;position:relative;
-                ">🆘</div>`,
-              iconSize: [40, 40],
-              iconAnchor: [20, 20],
-            })
-          : isRescue
-          ? L.divIcon({
-              className: '',
-              html: `
-                <div class="rescue-map-pin" style="
-                  width:42px;height:42px;border-radius:50%;
-                  background:#d97706;border:3px solid #fef3c7;
-                  display:flex;align-items:center;justify-content:center;
-                  font-size:20px;z-index:9998;position:relative;
-                ">👑</div>`,
-              iconSize: [42, 42],
-              iconAnchor: [21, 21],
-            })
-          : L.divIcon({
-              className: '',
-              html: `
-                <div style="
-                  width:28px;height:28px;border-radius:50%;
-                  background:${color};border:2px solid #fff;
-                  display:flex;align-items:center;justify-content:center;
-                  box-shadow:0 0 8px ${color}88;
-                  font-size:13px;
-                ">📍</div>`,
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            })
+        const icon = L.divIcon({
+          className: '',
+          html: `
+            <div style="
+              width:28px;height:28px;border-radius:50%;
+              background:${color};border:2px solid #fff;
+              display:flex;align-items:center;justify-content:center;
+              box-shadow:0 0 8px ${color}88;
+              font-size:13px;
+            ">📍</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        })
 
         const marker = L.marker([r.location_lat, r.location_lng], { icon })
         const age = formatDistanceToNow(new Date(r.created_at), { addSuffix: true })
         marker.bindPopup(`
-          <div style="font-family:system-ui;min-width:220px;color:#1e293b">
-            ${isSOS ? `<div style="background:#dc2626;color:#fff;font-size:10px;font-weight:800;
-              text-align:center;padding:4px 8px;margin:-8px -8px 8px;border-radius:4px 4px 0 0;
-              letter-spacing:1px">🆘 EMERGENCY SOS</div>` : ''}
-            ${isRescue ? `<div style="background:#d97706;color:#fff;font-size:10px;font-weight:800;
-              text-align:center;padding:4px 8px;margin:-8px -8px 8px;border-radius:4px 4px 0 0;
-              letter-spacing:1px">👑 COMMANDER RESCUE</div>` : ''}
+          <div style="font-family:system-ui;min-width:220px;color:rgb(var(--c-slate-800))">
             <div style="font-weight:700;font-size:13px;margin-bottom:4px">${r.title}</div>
-            <div style="font-size:11px;color:#64748b;margin-bottom:6px">
+            <div style="font-size:11px;color:rgb(var(--c-slate-500));margin-bottom:6px">
               ${r.category} · ${r.priority} · ${age}
             </div>
-            <div style="font-size:11px;color:#475569;margin-bottom:6px">
+            <div style="font-size:11px;color:rgb(var(--c-slate-600));margin-bottom:6px">
               ${r.agent_name ?? '?'} (${r.agent_institution ?? '?'})
             </div>
             <button
               onclick="window.__selectReport('${r.id}')"
               style="
-                background:${isSOS ? '#dc2626' : isRescue ? '#d97706' : '#6d28d9'};color:#fff;border:none;
+                background:#6d28d9;color:#fff;border:none;
                 border-radius:4px;padding:5px 10px;
                 font-size:11px;cursor:pointer;width:100%;
               "
@@ -325,106 +275,6 @@ export default function IncidentMap({ reports, agents, onSelectReport }: Inciden
     })
   }, [mapReady, reports, onSelectReport])
 
-  // Draw live agent pins
-  useEffect(() => {
-    if (!mapReady) return
-    import('leaflet').then(L => {
-      agentLayerRef.current?.clearLayers()
-      agents.forEach(a => {
-        if (a.last_lat == null || a.last_lng == null) return
-        const color     = INST_COLOR[a.agent_institution ?? ''] ?? '#94a3b8'
-        const isActive  = a.session_status === 'ACTIVE'
-        const isOffline = a.availability_status === 'OFFLINE'
-        const isGpsLost = a.availability_status === 'GPS_DISABLED'
-
-        const icon = isOffline
-          ? L.divIcon({
-              className: '',
-              html: `
-                <div style="
-                  width:26px;height:26px;border-radius:4px;
-                  background:#374151;border:2px solid #f97316;
-                  display:flex;align-items:center;justify-content:center;
-                  font-size:12px;position:relative;
-                  box-shadow:0 0 8px rgba(249,115,22,0.6);
-                ">📵
-                  <span style="
-                    position:absolute;top:-5px;right:-5px;
-                    background:#ef4444;color:#fff;
-                    font-size:7px;font-weight:900;
-                    padding:1px 3px;border-radius:3px;
-                    letter-spacing:0.5px;line-height:1.2;
-                  ">OFF</span>
-                </div>`,
-              iconSize: [26, 26],
-              iconAnchor: [13, 13],
-            })
-          : isGpsLost
-          ? L.divIcon({
-              className: '',
-              html: `
-                <div style="
-                  width:24px;height:24px;border-radius:4px;
-                  background:${color};border:2px solid #f59e0b;
-                  display:flex;align-items:center;justify-content:center;
-                  font-size:10px;opacity:0.75;
-                  box-shadow:0 0 6px rgba(245,158,11,0.5);
-                ">📡
-                  <span style="
-                    position:absolute;top:-4px;right:-4px;
-                    background:#f59e0b;color:#fff;
-                    font-size:7px;font-weight:900;
-                    padding:1px 2px;border-radius:2px;
-                  ">GPS</span>
-                </div>`,
-              iconSize: [24, 24],
-              iconAnchor: [12, 12],
-            })
-          : L.divIcon({
-              className: '',
-              html: `
-                <div style="
-                  width:22px;height:22px;border-radius:4px;
-                  background:${color};border:2px solid #fff;
-                  display:flex;align-items:center;justify-content:center;
-                  font-size:10px;opacity:${isActive ? 1 : 0.5};
-                ">👤</div>`,
-              iconSize: [22, 22],
-              iconAnchor: [11, 11],
-            })
-
-        const age = a.last_ping_at
-          ? formatDistanceToNow(new Date(a.last_ping_at), { addSuffix: true })
-          : 'unknown'
-
-        const offlineSince = a.offline_since
-          ? formatDistanceToNow(new Date(a.offline_since), { addSuffix: true })
-          : null
-
-        const marker = L.marker([a.last_lat, a.last_lng], { icon })
-        marker.bindPopup(`
-          <div style="font-family:system-ui;min-width:200px;color:#1e293b">
-            ${isOffline ? `<div style="background:#ef4444;color:#fff;font-size:10px;font-weight:800;
-              text-align:center;padding:3px 8px;margin:-8px -8px 8px;border-radius:4px 4px 0 0;
-              letter-spacing:1px">📵 AGENT OFFLINE${offlineSince ? ' · ' + offlineSince : ''}</div>` : ''}
-            ${isGpsLost ? `<div style="background:#f59e0b;color:#fff;font-size:10px;font-weight:800;
-              text-align:center;padding:3px 8px;margin:-8px -8px 8px;border-radius:4px 4px 0 0;
-              letter-spacing:1px">📡 GPS SIGNAL LOST</div>` : ''}
-            <div style="font-weight:700;font-size:12px">${a.agent_name ?? 'Agent'}</div>
-            <div style="font-size:11px;color:#64748b">${a.agent_badge} · ${a.agent_institution}</div>
-            <div style="font-size:11px;color:#475569;margin-top:4px">
-              ${isOffline ? '🔴 OFFLINE' : isGpsLost ? '🟡 GPS Disabled' : isActive ? '🟢 Tracking Active' : '🟡 Paused'} · ${age}
-            </div>
-            ${isOffline && a.offline_reason ? `<div style="font-size:10px;color:#dc2626;margin-top:2px">Reason: ${a.offline_reason.replace('_', ' ')}</div>` : ''}
-            ${a.report_title ? `<div style="font-size:10px;color:#94a3b8;margin-top:2px">${a.report_title}</div>` : ''}
-          </div>
-        `, { maxWidth: 220 })
-
-        marker.addTo(agentLayerRef.current)
-      })
-    })
-  }, [mapReady, agents])
-
   return (
     <div
       className={maximised
@@ -438,7 +288,7 @@ export default function IncidentMap({ reports, agents, onSelectReport }: Inciden
           </p>
           <button
             onClick={() => setMaximised(false)}
-            className="text-[11px] text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded-lg px-3 py-1.5 transition"
+            className="text-[13px] text-slate-400 hover:text-white border border-slate-700 hover:border-slate-500 rounded-lg px-3 py-1.5 transition"
           >
             Exit full screen · Esc
           </button>

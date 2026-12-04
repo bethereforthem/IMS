@@ -2,6 +2,7 @@ import { NextRequest } from 'next/server'
 import { withAuth, apiSuccess, apiError } from '@/lib/api-middleware'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { logAudit } from '@/lib/audit'
+import { assertCaseAccess } from '@/lib/case-access'
 
 // ---------------------------------------------------------------------------
 // POST /api/v1/cases/[id]/suspects  — link a suspect to a case
@@ -19,6 +20,11 @@ export const POST = withAuth(async (req: NextRequest, { user, params }) => {
     }
 
     const supabase = createServerSupabaseClient()
+
+    // Linking a suspect onto a case is a write to that case's roster, so it
+    // needs the same clearance and institution gate the case itself has.
+    const denial = await assertCaseAccess(supabase, user, caseId)
+    if (denial) return apiError(denial.message, denial.status)
 
     // Verify both case and suspect exist
     const [{ data: caseRecord }, { data: suspect }] = await Promise.all([
@@ -78,6 +84,9 @@ export const DELETE = withAuth(async (req: NextRequest, { user, params }) => {
     }
 
     const supabase = createServerSupabaseClient()
+
+    const denial = await assertCaseAccess(supabase, user, caseId)
+    if (denial) return apiError(denial.message, denial.status)
 
     const { error } = await supabase
       .from('case_suspects')

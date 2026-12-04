@@ -101,7 +101,9 @@ export const GET = withAuth(
       .limit(1)
       .single()
 
-    const all_services = ['agent_tracking', 'commander_rescue', 'sos', 'intelligence', 'camera_nodes', 'interpol']
+    // 'agent_tracking' and 'sos' were dropped from this list in P08 — the route
+    // prefixes they gated no longer exist. Mirrors AccessEnforcementService.
+    const all_services = ['intelligence', 'camera_nodes', 'interpol']
     const service_statuses = all_services.map(key => ({
       key,
       label: key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),

@@ -1,200 +1,120 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth, dashboardRoute } from '@/hooks/useAuth'
-import { authApi } from '@/lib/api'
+import { useTranslation } from '@/components/shared/I18nProvider'
+import { LanguageSwitcher } from '@/components/shared/LanguageSwitcher'
+import { Wordmark } from '@/components/shared/Wordmark'
+import { SYSTEM_DESCRIPTOR } from '@/lib/branding'
+import { authApi, classifyFailure } from '@/lib/api'
 import { Eye, EyeOff, Fingerprint } from 'lucide-react'
 import toast from 'react-hot-toast'
 import clsx from 'clsx'
+import { useTheme } from '@/components/shared/ThemeProvider'
+import { ThemeToggle } from '@/components/shared/ThemeToggle'
+// The background of this screen now lives in its own component, because the
+// landing page and the Support Center stand on the same one. Nothing about it
+// changed in the move — see components/shared/CyberBackdrop.tsx.
+import { CANVAS_PALETTE, CyberBackdrop } from '@/components/shared/CyberBackdrop'
+import { ForgotPasswordModal } from '@/components/shared/ForgotPasswordModal'
+import { HelpBot } from '@/components/shared/HelpBot'
+import type { ResolvedTheme } from '@/lib/theme'
+
+/**
+ * A note on the green HUD classes below.
+ *
+ * The palette mirrors on the ramp (see scripts/generate-theme-tokens.js), so
+ * `green-800` is dim-green-on-black in dark mode and pale-green-on-white in
+ * light — mirrored *lightness*, which is right for chrome but wrong here, where
+ * the terminal styling wants readable green in both. These few decorative
+ * elements therefore name whichever step lands on the colour wanted per theme:
+ * the base class for light, the `dark:` variant for dark.
+ */
+
+/**
+ * One glass treatment, shared by all three panels on this screen.
+ *
+ * Translucent on purpose: the video and the canvas animation stay visible through the
+ * surface, which is the point of having them. Only 3px of blur — enough to soften the
+ * moving detail under text, not enough to smear the animation into a glow.
+ *
+ * The two alphas are deliberately far apart, and that asymmetry is the whole trick.
+ * Measured as the worst pixel behind each label over ten animation frames — one sample
+ * is meaningless when the backdrop is moving:
+ *
+ *   dark  @ 28%  every label 6.7-18.0 : 1   — black backdrop, nothing to fight
+ *   light @ 50%  field label 2.6 : 1        — FAILS
+ *   light @ 62%  field label 3.8 : 1        — back to the ramp's own ceiling
+ *
+ * Light mode has less headroom because its backdrop is bright and busy, so it buys back
+ * separation with opacity while dark mode spends it on transparency. Do not "tidy" these
+ * into one value: 62% in dark mode needlessly hides the animation, and 28% in light mode
+ * makes the labels unreadable.
+ */
+// NOTE: the opacity modifiers must be multiples of 5. Tailwind's opacity scale steps by
+// 5, and an off-scale value like `/62` is not an error — it generates no rule at all, so
+// the panel renders fully transparent. That is exactly how it failed here: every label in
+// light mode dropped to ~1:1 because the text was sitting on the bare animation with no
+// surface behind it, and `getComputedStyle(panel).backgroundColor` read `rgba(0,0,0,0)`.
+const PANEL_CLASS =
+  'relative border border-green-500/30 bg-slate-950/60 dark:bg-slate-950/30 backdrop-blur-[3px] shadow-card'
+
+/**
+ * Small-caps label above each panel section.
+ *
+ * `text-xs` is 13px here, not Tailwind's stock 12 — see the project's type scale. The
+ * old labels on this screen were 10-11px with `tracking-[0.45em]`, which is decorative
+ * rather than readable: at that size the extra letter-spacing pulls a word apart faster
+ * than the eye reassembles it. Bigger type, tighter tracking.
+ *
+ * On `text-slate-200 dark:text-green-400` — the class number does NOT tell you the
+ * rendered lightness here, because the palette mirrors (see the note at the top of this
+ * file). Measured on the running page against the light-mode panel:
+ *
+ *   green-500/600            1.2-1.7 : 1    green-300/400   2.6 : 1
+ *   green-200 (darkest true  3.1 : 1        green-100/700/800/900 are not green at all —
+ *   green on the ramp)                      they collapse to slate, 6.4-7.8 : 1
+ *
+ * Green loses in light mode, and it cannot be won back with opacity: green-200 against a
+ * *fully opaque* panel still only reaches ~4.5 : 1, so the shortfall is the token, not the
+ * transparency. Since these labels are functional text an operator has to read, light mode
+ * takes the neutral that passes at 6.4 : 1 and dark mode keeps the green — which is where
+ * the terminal identity actually lives, and where green measures 10 : 1 anyway.
+ *
+ * Green is not gone from light mode; it moved to the things it can carry. Icons, borders
+ * and the sign-in button are non-text, where the AA threshold is 3 : 1 and green-200
+ * clears it.
+ */
+const EYEBROW_CLASS =
+  'text-xs font-mono font-semibold uppercase tracking-[0.18em] text-slate-200 dark:text-green-400'
+
+/**
+ * A note on the `[@media(max-height:800px)]:` classes below.
+ *
+ * Short-viewport compaction, keyed on height rather than width. The usual `sm:`/`lg:`
+ * breakpoints are the wrong instrument here: a 1280x720 laptop is wide enough for the
+ * two-column layout and still too short for it at full spacing. What gives on those
+ * screens is vertical rhythm — padding and gaps — never type size, which is the whole
+ * point of this screen's scale.
+ *
+ * They are written out in full at every use, and must stay that way. Tailwind finds
+ * classes by scanning the source text, so a name assembled at runtime (`${SHORT}:p-5`)
+ * is invisible to it and the CSS is simply never generated. That failed silently here:
+ * the variants looked correct, compiled, and changed nothing — the measured overlap was
+ * byte-identical before and after. A constant would read better and would not work.
+ */
+
+/**
+ * The pipeline diagram that used to stand beside the form lived here, as a list
+ * of six stages with their icons. It moved to the landing page, which is where
+ * explaining the platform belongs — see lib/site.ts, which holds the same six
+ * stages against the same `login.flow*` translation keys.
+ */
 
 function parseJwt(token: string): Record<string, unknown> | null {
   try {
     return JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
   } catch { return null }
-}
-
-// ── Animated canvas background (cyber network + matrix) ──────────────────────
-
-function CyberCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-
-    const resize = () => {
-      canvas.width  = window.innerWidth
-      canvas.height = window.innerHeight
-    }
-    resize()
-    window.addEventListener('resize', resize)
-
-    // ── Node network ──
-    type Node = { x: number; y: number; vx: number; vy: number; r: number; pulse: number }
-    const nodes: Node[] = Array.from({ length: 60 }, () => ({
-      x:     Math.random() * canvas.width,
-      y:     Math.random() * canvas.height,
-      vx:    (Math.random() - 0.5) * 0.4,
-      vy:    (Math.random() - 0.5) * 0.4,
-      r:     Math.random() * 2 + 1,
-      pulse: Math.random() * Math.PI * 2,
-    }))
-
-    // ── Matrix rain ──
-    const fontSize = 12
-    const cols = Math.floor(canvas.width / fontSize)
-    const drops: number[] = Array(cols).fill(0).map(() => Math.random() * -100)
-    const matChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$&%アイウエオカキクケコ'
-
-    // ── Radar sweep ──
-    let radarAngle = 0
-
-    // ── Hex grid ──
-    // arrow const, not a hoisted declaration, so the `ctx` non-null narrowing holds
-    const drawHex = (cx: number, cy: number, size: number, alpha: number) => {
-      ctx.beginPath()
-      for (let i = 0; i < 6; i++) {
-        const angle = (Math.PI / 3) * i - Math.PI / 6
-        const px = cx + size * Math.cos(angle)
-        const py = cy + size * Math.sin(angle)
-        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)
-      }
-      ctx.closePath()
-      ctx.strokeStyle = `rgba(34,197,94,${alpha})`
-      ctx.lineWidth = 0.4
-      ctx.stroke()
-    }
-
-    let frame = 0
-
-    const draw = () => {
-      frame++
-      const w = canvas.width
-      const h = canvas.height
-
-      // Background fade
-      ctx.fillStyle = 'rgba(0,0,0,0.18)'
-      ctx.fillRect(0, 0, w, h)
-
-      // ── Hex grid (static, very faint) ──
-      if (frame === 1) {
-        const hexSize = 38
-        const hexW = hexSize * 2
-        const hexH = Math.sqrt(3) * hexSize
-        for (let row = -1; row < h / hexH + 2; row++) {
-          for (let col = -1; col < w / hexW + 2; col++) {
-            const cx = col * hexW * 0.75
-            const cy = row * hexH + (col % 2 === 0 ? 0 : hexH / 2)
-            drawHex(cx, cy, hexSize, 0.06)
-          }
-        }
-      }
-
-      // ── Matrix rain ──
-      ctx.font = `${fontSize}px monospace`
-      for (let i = 0; i < cols; i++) {
-        const char = matChars[Math.floor(Math.random() * matChars.length)]
-        const y    = drops[i] * fontSize
-        // Leading char: bright white
-        ctx.fillStyle = `rgba(200,255,220,${Math.random() * 0.6 + 0.2})`
-        ctx.fillText(char, i * fontSize, y)
-        // Trail chars handled by fade
-        if (y > h && Math.random() > 0.978) drops[i] = 0
-        drops[i] += 0.5
-      }
-
-      // ── Node network ──
-      nodes.forEach(n => {
-        n.x += n.vx; n.y += n.vy; n.pulse += 0.03
-        if (n.x < 0 || n.x > w) n.vx *= -1
-        if (n.y < 0 || n.y > h) n.vy *= -1
-      })
-
-      // Draw connections
-      for (let i = 0; i < nodes.length; i++) {
-        for (let j = i + 1; j < nodes.length; j++) {
-          const dx   = nodes[i].x - nodes[j].x
-          const dy   = nodes[i].y - nodes[j].y
-          const dist = Math.sqrt(dx * dx + dy * dy)
-          if (dist < 160) {
-            const alpha = (1 - dist / 160) * 0.3
-            ctx.strokeStyle = `rgba(34,197,94,${alpha})`
-            ctx.lineWidth   = 0.6
-            ctx.beginPath()
-            ctx.moveTo(nodes[i].x, nodes[i].y)
-            ctx.lineTo(nodes[j].x, nodes[j].y)
-            ctx.stroke()
-          }
-        }
-      }
-
-      // Draw nodes
-      nodes.forEach(n => {
-        const glow = Math.sin(n.pulse) * 0.5 + 0.5
-        ctx.beginPath()
-        ctx.arc(n.x, n.y, n.r + glow * 1.5, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(34,197,94,${0.4 + glow * 0.4})`
-        ctx.fill()
-      })
-
-      // ── Radar sweep (top-right corner) ──
-      radarAngle = (radarAngle + 0.012) % (Math.PI * 2)
-      const rx = w * 0.82, ry = h * 0.22, rr = Math.min(w, h) * 0.14
-      // Radar circle
-      ctx.strokeStyle = 'rgba(34,197,94,0.12)'
-      ctx.lineWidth   = 1
-      ;[0.33, 0.66, 1].forEach(s => {
-        ctx.beginPath()
-        ctx.arc(rx, ry, rr * s, 0, Math.PI * 2)
-        ctx.stroke()
-      })
-      // Cross hairs
-      ctx.strokeStyle = 'rgba(34,197,94,0.08)'
-      ctx.beginPath(); ctx.moveTo(rx - rr, ry); ctx.lineTo(rx + rr, ry); ctx.stroke()
-      ctx.beginPath(); ctx.moveTo(rx, ry - rr); ctx.lineTo(rx, ry + rr); ctx.stroke()
-      // Sweep gradient
-      ctx.save()
-      ctx.translate(rx, ry)
-      ctx.rotate(radarAngle)
-      const grad = ctx.createLinearGradient(0, 0, rr, 0)
-      grad.addColorStop(0, 'rgba(34,197,94,0.5)')
-      grad.addColorStop(1, 'rgba(34,197,94,0)')
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.arc(0, 0, rr, -0.4, 0)
-      ctx.fillStyle = grad
-      ctx.fill()
-      ctx.restore()
-      // Blip
-      const bx = rx + Math.cos(radarAngle * 0.7 + 1.2) * rr * 0.55
-      const by = ry + Math.sin(radarAngle * 0.7 + 1.2) * rr * 0.55
-      ctx.beginPath()
-      ctx.arc(bx, by, 2.5, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(34,197,94,0.9)'
-      ctx.fill()
-
-      // ── Scan line overlay ──
-      const scanY = (frame * 2) % h
-      const scanGrad = ctx.createLinearGradient(0, scanY - 60, 0, scanY + 2)
-      scanGrad.addColorStop(0, 'rgba(34,197,94,0)')
-      scanGrad.addColorStop(1, 'rgba(34,197,94,0.04)')
-      ctx.fillStyle = scanGrad
-      ctx.fillRect(0, scanY - 60, w, 62)
-
-      // Horizontal scan lines (CRT effect)
-      ctx.fillStyle = 'rgba(0,0,0,0.03)'
-      for (let y = 0; y < h; y += 3) {
-        ctx.fillRect(0, y, w, 1)
-      }
-    }
-
-    const id = setInterval(draw, 33)
-    return () => { clearInterval(id); window.removeEventListener('resize', resize) }
-  }, [])
-
-  return <canvas ref={canvasRef} className="fixed inset-0 w-full h-full" />
 }
 
 // ── Intro splash ──────────────────────────────────────────────────────────────
@@ -208,7 +128,7 @@ const BOOT_LINES = [
   'Authentication gateway ready.',
 ]
 
-function IntroSplash({ onDone }: { onDone: () => void }) {
+function IntroSplash({ onDone, theme }: { onDone: () => void; theme: ResolvedTheme }) {
   const DURATION        = 5000
   const [progress, setProgress]   = useState(0)
   const [logLines, setLogLines]   = useState<string[]>([])
@@ -252,7 +172,7 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
     )}>
       {/* Vignette */}
       <div className="absolute inset-0 pointer-events-none"
-        style={{ background: 'radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.75) 70%, rgba(0,0,0,0.97) 100%)' }}
+        style={{ background: CANVAS_PALETTE[theme].vignette }}
       />
 
       {/* Corner HUD brackets */}
@@ -263,8 +183,8 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
       ))}
 
       {/* Top status bar */}
-      <div className="absolute top-8 left-0 right-0 flex items-center justify-between px-14 text-[9px] font-mono text-green-800 tracking-widest uppercase">
-        <span>IMS SECURE TERMINAL</span>
+      <div className="absolute top-8 left-0 right-0 flex items-center justify-between px-14 text-[11px] font-mono text-green-300 dark:text-green-800 tracking-widest uppercase">
+        <span>SENTINEL SECURE TERMINAL</span>
         <span className="flex items-center gap-2">
           <span className="inline-block h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
           ENCRYPTED
@@ -278,35 +198,39 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
         titleIn ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
       )}>
         {/* Overline */}
-        <p className="text-green-600 text-[10px] font-bold tracking-[0.55em] uppercase mb-5">
+        <p className="text-green-600 text-[12px] font-bold tracking-[0.55em] uppercase mb-5">
           ◆ Republic of Rwanda — Classified ◆
         </p>
 
         {/* Main wordmark */}
-        <div style={{ textShadow: '0 0 60px rgba(34,197,94,0.45), 0 0 120px rgba(34,197,94,0.15)' }}>
+        <div style={{ textShadow: `0 0 60px rgba(${CANVAS_PALETTE[theme].accent},0.45), 0 0 120px rgba(${CANVAS_PALETTE[theme].accent},0.15)` }}>
+          {/* The splash sets the name at display size. Tracking OPENS as the
+              type grows — tight spacing that reads as confident at 16px reads as
+              cramped at 200px — and the trailing space is compensated so the
+              mark stays optically centred. */}
           <h1
             className="text-white font-black uppercase leading-none"
             style={{
-              fontSize: 'clamp(5rem, 18vw, 13rem)',
-              fontFamily: '"Arial Black", "Arial Bold", Impact, sans-serif',
-              letterSpacing: '-0.02em',
+              fontSize: 'clamp(3.2rem, 11vw, 8rem)',
+              letterSpacing: '0.16em',
+              marginRight: '-0.16em',
             }}
           >
-            IMS
+            Sentinel
           </h1>
         </div>
 
         <p className="text-slate-300 font-semibold tracking-[0.35em] uppercase mt-2 mb-3"
           style={{ fontSize: 'clamp(0.65rem, 1.5vw, 1rem)' }}>
-          Rwanda Intelligence Management System
+          {SYSTEM_DESCRIPTOR}
         </p>
 
         <div className="flex items-center gap-3 mb-10">
-          <div className="h-px w-16 bg-green-900" />
-          <p className="text-green-700 text-[9px] tracking-[0.4em] uppercase font-mono">
+          <div className="h-px w-16 bg-green-200 dark:bg-green-900" />
+          <p className="text-green-400 dark:text-green-700 text-[11px] tracking-[0.4em] uppercase font-mono">
             Confidential · Law Enforcement Use Only
           </p>
-          <div className="h-px w-16 bg-green-900" />
+          <div className="h-px w-16 bg-green-200 dark:bg-green-900" />
         </div>
 
         {/* Progress area */}
@@ -314,8 +238,8 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
           {/* Boot log */}
           <div className="mb-4 h-28 overflow-hidden text-left">
             {logLines.map((line, i) => (
-              <p key={i} className="text-[10px] font-mono text-green-700/80 leading-relaxed">
-                <span className="text-green-500/60 mr-2">›</span>{line}
+              <p key={i} className="text-[12px] font-mono text-green-400 dark:text-green-700/80 leading-relaxed">
+                <span className="text-green-500/70 mr-2">›</span>{line}
               </p>
             ))}
             {logLines.length < BOOT_LINES.length && (
@@ -324,17 +248,17 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
           </div>
 
           {/* Bar */}
-          <div className="flex justify-between text-[9px] font-mono text-slate-600 mb-1.5 tracking-widest">
+          <div className="flex justify-between text-[11px] font-mono text-slate-500 mb-1.5 tracking-widest">
             <span>SYSTEM LOAD</span>
             <span className="text-green-600">{Math.round(progress)}%</span>
           </div>
-          <div className="h-0.5 bg-slate-900 w-full overflow-hidden">
+          <div className="h-0.5 bg-slate-800 w-full overflow-hidden">
             <div
               className="h-full transition-none"
               style={{
                 width: `${progress}%`,
                 background: 'linear-gradient(90deg, #166534, #22c55e, #bbf7d0)',
-                boxShadow: '0 0 12px #22c55e, 0 0 24px rgba(34,197,94,0.4)',
+                boxShadow: `0 0 12px rgb(${CANVAS_PALETTE[theme].accent}), 0 0 24px rgba(${CANVAS_PALETTE[theme].accent},0.4)`,
               }}
             />
           </div>
@@ -346,7 +270,7 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
               return (
                 <div key={i} className="h-0.5 flex-1 transition-all duration-300"
                   style={{
-                    background: active ? '#22c55e' : '#1a2e1a',
+                    background: active ? '#22c55e' : theme === 'dark' ? '#1a2e1a' : '#cbd5e1',
                     boxShadow: active ? '0 0 4px #22c55e' : 'none',
                   }}
                 />
@@ -357,7 +281,7 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
       </div>
 
       {/* Bottom status */}
-      <div className="absolute bottom-8 left-0 right-0 flex items-center justify-between px-14 text-[9px] font-mono text-green-900 tracking-widest uppercase">
+      <div className="absolute bottom-8 left-0 right-0 flex items-center justify-between px-14 text-[11px] font-mono text-green-200 dark:text-green-900 tracking-widest uppercase">
         <span>RWANDA NATIONAL SECURITY</span>
         <span>AES-256 · TLS 1.3</span>
         <span>© {new Date().getFullYear()} OPCOM DIVISION</span>
@@ -370,6 +294,8 @@ function IntroSplash({ onDone }: { onDone: () => void }) {
 
 export default function LoginPage() {
   const { login } = useAuth()
+  const { t } = useTranslation()
+  const { theme } = useTheme()
   const router    = useRouter()
 
   const [showLogin, setShowLogin] = useState(false)
@@ -379,6 +305,46 @@ export default function LoginPage() {
   const [showPass,  setShowPass]  = useState(false)
   const [loading,   setLoading]   = useState(false)
   const [error,     setError]     = useState('')
+  const [forgotOpen, setForgotOpen] = useState(false)
+
+  /**
+   * Backend readiness, polled until it is up.
+   *
+   * The Java service takes ~90s to boot, and until it does every `/api/v1` call is a
+   * 502 from the proxy. Without this the screen looked completely ready during that
+   * window and answered a correct badge with "invalid credentials", so the operator
+   * spent the wait debugging a password that was never wrong. `null` = not yet probed,
+   * which must not render as "down" or the banner would flash on every load.
+   */
+  const [ready, setReady] = useState<boolean | null>(null)
+
+  // Bumped to restart polling after a failed sign-in reveals the backend went away.
+  // The poll chain stops itself once the backend is up, so without a trigger like this
+  // a later outage would never be picked up again.
+  const [recheck, setRecheck] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+
+    const probe = async () => {
+      let up = false
+      try {
+        const res = await fetch('/api/backend-health', { cache: 'no-store' })
+        up = res.ok && (await res.json()).ready === true
+      } catch {
+        up = false
+      }
+      if (cancelled) return
+      setReady(up)
+      // Keep polling only while it is down, so a ready screen costs nothing. 3s is
+      // short enough that the banner clears on its own the moment the JVM finishes.
+      if (!up) timer = setTimeout(probe, 3000)
+    }
+
+    probe()
+    return () => { cancelled = true; if (timer) clearTimeout(timer) }
+  }, [recheck])
 
   const handleDone = useCallback(() => {
     setShowLogin(true)
@@ -388,187 +354,318 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    if (!badge.trim() || !password) { setError('Badge number and password are required'); return }
+    if (!badge.trim() || !password) { setError(t('login.required')); return }
     setLoading(true)
     try {
       const { data } = await authApi.login(badge.trim().toUpperCase(), password)
       const payload  = parseJwt(data.access_token)
       if (!payload) throw new Error('Invalid token')
       login(data.access_token, data.refresh_token, payload as unknown as Parameters<typeof login>[2])
-      toast.success(`Access granted — ${String(payload.full_name)}`)
+      toast.success(t('login.granted', { name: String(payload.full_name) }))
       router.push(dashboardRoute(String(payload.role) as Parameters<typeof dashboardRoute>[0]))
     } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
-      setError(msg || 'Authentication failed — invalid credentials')
+      // Only a reply from the backend can say anything about the credentials. When the
+      // request never got there, say exactly that instead of blaming the badge — the
+      // server's own `{error}` body is absent in that case, and the old fallback here
+      // ("invalid credentials") turned every backend outage into a phantom auth bug.
+      const kind = classifyFailure(err)
+      if (kind === 'rejected') {
+        const msg = (err as { response?: { data?: { error?: string } } })?.response?.data?.error
+        setError(msg || t('login.failed'))
+      } else {
+        setError(t(kind === 'timeout' ? 'login.timeout'
+                 : kind === 'offline' ? 'login.offline'
+                 : 'login.unreachable'))
+        setRecheck(n => n + 1)  // resume polling; the banner clears when it comes back up
+      }
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen bg-black overflow-hidden relative flex items-center justify-center">
+    // Exactly one viewport tall, and it stays that way. `100dvh` rather than `100vh`
+    // because a mobile browser's collapsing address bar makes `vh` taller than what is
+    // actually visible, which is enough on its own to produce the scrollbar this screen
+    // must not have. Everything inside is sized to fit rather than relying on the clip.
+    // The top padding reserves the band the fixed controls panel occupies. Without it
+    // the centred content rises into that corner on short viewports (measured: the two
+    // panels collided at 1280x720) — `items-center` centres inside the padded box, so
+    // this pushes the whole block clear rather than nudging it.
+    // Symmetric padding, so the block sits on the true centre of the viewport rather
+    // than being pushed off it by a one-sided allowance for the controls panel. That
+    // allowance is no longer needed: the controls lost their caption and the right panel
+    // lost a paragraph and a chip row, which together freed enough height for the
+    // centred block to clear the corner on its own. Verified by measuring panel overlap
+    // down to 1152x648 — it is not something to assume.
+    <div className="h-[100dvh] bg-slate-950 overflow-hidden relative flex items-center justify-center p-4">
 
-      {/* ── Video background ── */}
-      <video
-        className="fixed inset-0 w-full h-full object-cover"
-        style={{ opacity: 0.28, zIndex: 1 }}
-        autoPlay muted loop playsInline
-        poster="/bg-poster.jpg"
-      >
-        <source src="/bg.mp4" type="video/mp4" />
-        <source src="/bg.webm" type="video/webm" />
-      </video>
+      {/* ── Background: video, animation, scrim ── */}
+      <CyberBackdrop theme={theme} />
 
-      {/* ── Canvas animation layer ── */}
-      <div className="fixed inset-0" style={{ zIndex: 2 }}>
-        <CyberCanvas />
-      </div>
+      {/* ── Controls panel (upper right) ──
+          Language and appearance are both settable before anyone signs in, and they
+          belong together: they are the two things that change how this screen reads.
+          An operator who does not read English must be able to switch BEFORE
+          authenticating — leaving the control behind the login would make the sign-in
+          screen the one page they cannot read. Both choices are remembered on the
+          device, so they are already applied on the next visit.
 
-      {/* ── Dark overlay ── */}
-      <div className="fixed inset-0 bg-black/55" style={{ zIndex: 3 }} />
+          Its own panel rather than a bare button, so it reads as part of the same
+          system as the two panels below instead of a stray control floating on the
+          video. Same glass treatment, same border, same corner geometry. */}
+      {showLogin && (
+        <div
+          className={clsx(
+            'fixed top-4 right-4 transition-all duration-700',
+            formIn ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'
+          )}
+          style={{ zIndex: 30 }}
+        >
+          {/* Icons only. The caption that used to sit above these read as a heading for
+              a section rather than a hint for two buttons, and both controls already say
+              what they are on hover and to a screen reader — so it is kept as the group's
+              accessible name and nothing is lost by not drawing it. */}
+          <div
+            className={clsx(PANEL_CLASS, 'flex items-center gap-2 px-3 py-2.5')}
+            role="group"
+            aria-label={t('login.appearanceLabel')}
+          >
+            <LanguageSwitcher />
+            <span className="h-5 w-px bg-green-500/20" />
+            <ThemeToggle variant="compact" />
+          </div>
+        </div>
+      )}
 
       {/* ── Intro splash ── */}
       {!showLogin && (
         <div style={{ zIndex: 10 }} className="fixed inset-0">
-          <IntroSplash onDone={handleDone} />
+          <IntroSplash onDone={handleDone} theme={theme} />
         </div>
       )}
 
-      {/* ── Login form ── */}
+      {/* ── Sign-in ──
+          One panel: the form, and nothing beside it.
+
+          This screen used to carry a second panel explaining the platform — the
+          six-stage "From community to case" diagram under the Republic's name.
+          That explanation now has a page of its own: the landing page at `/` says
+          what Sentinel is, what it does and how it works, at length and in three
+          languages, and an operator reaching this screen has either already read
+          it or is here to sign in and does not want to. Restating it beside the
+          badge field made the sign-in screen argue for a system the person is
+          already trying to enter.
+
+          The keys it used are not orphaned — `login.flowTitle` and the six
+          `login.flow*` stage names are what the landing page's "How Sentinel
+          works" section is built from (see lib/site.ts). */}
       {showLogin && (
         <div
           style={{ zIndex: 10 }}
           className={clsx(
-            'relative w-full max-w-[420px] px-5 transition-all duration-700',
+            'relative w-full max-w-[440px] px-5 sm:px-8 transition-all duration-700',
             formIn ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-10'
           )}
         >
-          <div
-            className="border border-green-900/40 bg-black/80 backdrop-blur-md p-8"
-            style={{ boxShadow: '0 0 60px rgba(34,197,94,0.06), 0 0 0 1px rgba(34,197,94,0.08)' }}
-          >
-            {/* Corner accents */}
-            {['-top-px -left-px border-t border-l','-top-px -right-px border-t border-r',
-              '-bottom-px -left-px border-b border-l','-bottom-px -right-px border-b border-r',
-            ].map((cls, i) => (
-              <div key={i} className={`absolute w-4 h-4 border-green-500 ${cls}`} />
-            ))}
+          <div className="grid gap-5 items-stretch">
 
-            {/* Header */}
-            <div className="text-center mb-7">
-              <p className="text-green-600 text-[9px] font-mono font-bold tracking-[0.45em] uppercase mb-3">
-                ◆ Secure Access Terminal ◆
-              </p>
-              <h1
-                className="text-white font-black uppercase leading-none"
-                style={{
-                  fontSize: '2.6rem',
-                  fontFamily: '"Arial Black", Impact, sans-serif',
-                  textShadow: '0 0 24px rgba(34,197,94,0.35)',
-                  letterSpacing: '-0.01em',
-                }}
-              >
-                IMS
-              </h1>
-              <p className="text-slate-500 text-[9px] tracking-[0.3em] uppercase mt-1.5 font-mono">
-                Rwanda Intelligence Management System
-              </p>
-              <div className="mt-3.5 inline-flex items-center gap-2 border border-red-900/50 bg-red-950/20 px-3.5 py-1">
-                <div className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                <p className="text-[8px] font-bold tracking-[0.3em] text-red-500 uppercase font-mono">
-                  Restricted · Authorized Personnel Only
-                </p>
-              </div>
-            </div>
+            {/* ── Panel 1: sign in ── */}
+            <div className={clsx(PANEL_CLASS, 'p-6 sm:p-7', '[@media(max-height:800px)]:p-4')}>
+              {/* Corner accents */}
+              {['-top-px -left-px border-t border-l','-top-px -right-px border-t border-r',
+                '-bottom-px -left-px border-b border-l','-bottom-px -right-px border-b border-r',
+              ].map((cls, i) => (
+                <div key={i} className={`absolute w-4 h-4 border-green-500 ${cls}`} />
+              ))}
 
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-[9px] font-bold uppercase tracking-[0.35em] text-green-600 mb-1.5 font-mono">
-                  ▸ Badge Number
-                </label>
-                <input
-                  type="text"
-                  value={badge}
-                  onChange={e => setBadge(e.target.value)}
-                  placeholder="e.g. NISS-DIR-001"
-                  className="w-full bg-black/70 border border-slate-800 text-white text-sm font-mono tracking-wider px-4 py-3 placeholder-slate-700 focus:outline-none focus:border-green-700 transition-colors"
-                  autoComplete="username"
-                  autoFocus
-                  spellCheck={false}
-                />
-                <p className="text-[9px] text-slate-700 mt-1 font-mono tracking-wider">FORMAT: INST-ROLE-NNN</p>
+              {/* Header */}
+              <div className={clsx('text-center mb-6', '[@media(max-height:800px)]:mb-3')}>
+                <p className={clsx(EYEBROW_CLASS, 'mb-3', '[@media(max-height:800px)]:mb-2')}>{t('login.terminalLabel')}</p>
+                {/* The wordmark itself, not a styled string — one mark, one set of
+                    geometry, used here at hero size and in the header at 24px. */}
+                <Wordmark size="lg" tagline={SYSTEM_DESCRIPTOR} className="text-white" />
+                {/* The red "Restricted · Authorized Personnel Only" chip sat here,
+                    under the wordmark. It is gone from both public screens now:
+                    the eyebrow above already says this is a secure access
+                    terminal, the standing audit notice at the foot of the panel
+                    says what is actually enforced, and a red warning above an
+                    empty badge field greeted every legitimate officer as a
+                    suspected intruder. `login.restrictedBanner` is kept in the
+                    dictionaries — the string is correct and translated, and this
+                    is a placement decision rather than a retraction. */}
               </div>
 
-              <div>
-                <label className="block text-[9px] font-bold uppercase tracking-[0.35em] text-green-600 mb-1.5 font-mono">
-                  ▸ Password
-                </label>
-                <div className="relative">
+              {/* Form */}
+              <form onSubmit={handleSubmit} className={clsx('space-y-4', `[@media(max-height:800px)]:space-y-3`)}>
+                <div>
+                  <label className="block text-sm font-bold uppercase tracking-[0.12em] text-slate-200 dark:text-green-400 mb-2 font-mono">
+                    {t('login.badge')}
+                  </label>
                   <input
-                    type={showPass ? 'text' : 'password'}
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    placeholder="Enter secure password"
-                    className="w-full bg-black/70 border border-slate-800 text-white text-sm px-4 py-3 pr-11 placeholder-slate-700 focus:outline-none focus:border-green-700 transition-colors"
-                    autoComplete="current-password"
+                    type="text"
+                    value={badge}
+                    onChange={e => setBadge(e.target.value)}
+                    placeholder={t('login.badgePlaceholder')}
+                    className="w-full bg-slate-900/60 border border-slate-700 text-white text-base font-mono tracking-wide px-4 py-3 [@media(max-height:800px)]:py-2.5 placeholder-slate-500 hover:border-green-500/60 hover:bg-slate-900/80 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500/40 transition-colors"
+                    autoComplete="username"
+                    autoFocus
+                    spellCheck={false}
                   />
-                  <button type="button" onClick={() => setShowPass(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-700 hover:text-green-500 transition-colors"
-                    tabIndex={-1}>
-                    {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
                 </div>
+
+                <div>
+                  <label className="block text-sm font-bold uppercase tracking-[0.12em] text-slate-200 dark:text-green-400 mb-2 font-mono">
+                    {t('login.password')}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showPass ? 'text' : 'password'}
+                      value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      placeholder={t('login.passwordPlaceholder')}
+                      className="w-full bg-slate-900/60 border border-slate-700 text-white text-base px-4 py-3 [@media(max-height:800px)]:py-2.5 pr-12 placeholder-slate-500 hover:border-green-500/60 hover:bg-slate-900/80 focus:outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500/40 transition-colors"
+                      autoComplete="current-password"
+                    />
+                    {/* A hit area, not a bare glyph: the icon alone gave no sign it could
+                        be clicked until the colour changed under the cursor. */}
+                    <button type="button" onClick={() => setShowPass(v => !v)}
+                      aria-label={t(showPass ? 'login.hidePassword' : 'login.showPassword')}
+                      title={t(showPass ? 'login.hidePassword' : 'login.showPassword')}
+                      className={clsx(
+                        'absolute right-2 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded',
+                        'text-slate-400 transition-colors cursor-pointer',
+                        'hover:text-green-300 hover:bg-green-500/15',
+                        'focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/70'
+                      )}
+                      tabIndex={-1}>
+                      {showPass ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* The backend is the only thing that can authenticate anyone, so its
+                    absence is stated plainly and in amber — this is a "wait", not a
+                    "you got it wrong". It clears itself when the service finishes booting. */}
+                {ready === false && (
+                  <div className="border border-amber-500/40 bg-amber-950/25 px-4 py-3 flex gap-2.5 items-start">
+                    <span className="h-4 w-4 shrink-0 mt-0.5 rounded-full border-2 border-amber-900 border-t-amber-400 animate-spin" />
+                    <p className="text-amber-300 text-sm leading-snug">{t('login.starting')}</p>
+                  </div>
+                )}
+
+                {error && (
+                  <div className="border border-red-500/40 bg-red-950/25 px-4 py-3 flex gap-2.5 items-start">
+                    <span className="text-red-400 text-base shrink-0 leading-none mt-0.5">⚠</span>
+                    <p className="text-red-300 text-sm leading-snug">{error}</p>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className={clsx(
+                    'w-full py-3.5 [@media(max-height:800px)]:py-3 text-base font-black uppercase tracking-[0.16em] transition-all flex items-center justify-center gap-2.5 mt-1',
+                    'focus:outline-none focus-visible:ring-2 focus-visible:ring-green-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950',
+                    loading
+                      ? 'bg-green-950/60 text-green-500 cursor-not-allowed border border-green-900/40'
+                      // Three things move on hover — fill, lift and glow — because one of
+                      // them alone is easy to miss against an animated backdrop.
+                      : 'bg-green-600 hover:bg-green-400 text-black border border-green-500 hover:border-green-300 cursor-pointer hover:-translate-y-px active:translate-y-0 active:scale-[0.99]'
+                  )}
+                  style={loading ? {} : { boxShadow: '0 0 24px rgba(34,197,94,0.35)' }}
+                  onMouseEnter={e => { if (!loading) e.currentTarget.style.boxShadow = '0 0 38px rgba(34,197,94,0.65)' }}
+                  onMouseLeave={e => { if (!loading) e.currentTarget.style.boxShadow = '0 0 24px rgba(34,197,94,0.35)' }}
+                >
+                  {loading ? (
+                    <>
+                      <span className="h-5 w-5 rounded-full border-2 border-green-900 border-t-green-500 animate-spin" />
+                      <span className="font-mono text-sm tracking-widest">{t('login.authenticating')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Fingerprint className="h-5 w-5" />
+                      {t('login.authenticate')}
+                    </>
+                  )}
+                </button>
+              </form>
+
+              {/* ── Forgotten password ──
+                  Under the button rather than beside the password field: it is
+                  what you reach for after the sign-in has failed, not while you
+                  are filling the form in.
+
+                  The label asks a question and the modal behind it sends a
+                  request to a person — there is no reset link and no code, by
+                  design (see ForgotPasswordModal). Wording it as "Reset your
+                  password" would promise something this system deliberately does
+                  not do, and the telephone call that follows would read as a
+                  fault rather than as the mechanism. */}
+              <div className={clsx('mt-3 text-center', '[@media(max-height:800px)]:mt-2')}>
+                <button
+                  type="button"
+                  onClick={() => setForgotOpen(true)}
+                  className="text-xs font-mono tracking-wide text-slate-300 underline underline-offset-4 transition-colors hover:text-green-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/70"
+                >
+                  {t('login.forgotPassword')}
+                </button>
               </div>
 
-              {error && (
-                <div className="border border-red-900/50 bg-red-950/20 px-4 py-2.5 flex gap-2 items-start">
-                  <span className="text-red-500 text-xs shrink-0 mt-0.5">⚠</span>
-                  <p className="text-red-400 text-[11px] font-mono">{error}</p>
+              {/* Footer */}
+              <div className={clsx(
+                'mt-5 pt-4 border-t border-slate-700/60 flex items-center justify-between gap-3',
+                '[@media(max-height:800px)]:mt-3 [@media(max-height:800px)]:pt-3'
+              )}>
+                {/* This indicator used to be hardcoded green, so it read SYSTEM ONLINE
+                    while the backend was unreachable — reinforcing the wrong conclusion
+                    that a rejected sign-in must be the operator's fault. */}
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className={clsx('h-2 w-2 shrink-0 rounded-full animate-pulse',
+                    ready === false ? 'bg-amber-500' : 'bg-green-500')} />
+                  <p className="text-xs text-slate-300 font-mono tracking-wide truncate">
+                    {t(ready === false ? 'login.systemStarting' : 'login.systemOnline')}
+                  </p>
                 </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={loading}
-                className={clsx(
-                  'w-full py-3.5 text-sm font-black uppercase tracking-[0.25em] transition-all flex items-center justify-center gap-2.5 mt-2',
-                  loading
-                    ? 'bg-green-950/60 text-green-800 cursor-not-allowed border border-green-900/40'
-                    : 'bg-green-600 hover:bg-green-500 text-black border border-green-500 active:scale-[0.99]'
-                )}
-                style={loading ? {} : { boxShadow: '0 0 24px rgba(34,197,94,0.35)' }}
-              >
-                {loading ? (
-                  <>
-                    <span className="h-4 w-4 rounded-full border-2 border-green-900 border-t-green-500 animate-spin" />
-                    <span className="font-mono text-xs tracking-widest">Authenticating…</span>
-                  </>
-                ) : (
-                  <>
-                    <Fingerprint className="h-4 w-4" />
-                    Authenticate
-                  </>
-                )}
-              </button>
-            </form>
-
-            {/* Footer */}
-            <div className="mt-6 pt-4 border-t border-slate-900/80 flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
-                <p className="text-[8px] text-slate-700 font-mono tracking-widest">SYSTEM ONLINE</p>
+                <LiveClock />
               </div>
-              <p className="text-[8px] text-slate-800 font-mono tracking-wider">AES-256 · TLS 1.3</p>
-              <LiveClock />
             </div>
+
           </div>
 
-          <p className="text-center text-[8px] text-slate-800 font-mono mt-3 tracking-widest uppercase">
-            All access is logged and cryptographically audited · Law No. 60/2018
-          </p>
+          {/* The statute number this line used to cite could not be verified from
+              anything in the repository, and a wrong legal reference on a national
+              security system is worse than none. What remains is the part this system
+              demonstrably does: every request is written to an immutable audit log. */}
+          {/* This line has no panel behind it, and that turned out to matter: measured
+              against the bare animated background it bottomed out at **1.03 : 1** in
+              light mode, where dark text drifted over a dark patch of the canvas. It is
+              invisible at that ratio, and only a worst-pixel-over-frames check finds it —
+              a single sample lands on a good frame and reports 5 : 1. So it gets its own
+              small surface rather than a darker text colour, which could not have fixed
+              a background that moves. */}
+          <div className="mt-4 flex justify-center">
+            <p className={clsx(
+              PANEL_CLASS,
+              'px-3.5 py-1.5 text-center text-xs font-mono tracking-wide',
+              'text-slate-200 dark:text-slate-300'
+            )}>
+              {t('login.legalNotice')}
+            </p>
+          </div>
         </div>
       )}
+
+      {/* Mounted only while open, so its fields start empty every time rather
+          than holding a badge number from a previous attempt behind a closed
+          dialog. */}
+      {forgotOpen && <ForgotPasswordModal onClose={() => setForgotOpen(false)} />}
+
+      {/* The same help assistant as the dashboard — this is the screen where
+          someone who has forgotten how to get in actually is. Its knowledge
+          base works signed out; only the model fallback needs a session, and
+          there is none to need yet. */}
+      <HelpBot />
     </div>
   )
 }
@@ -581,5 +678,6 @@ function LiveClock() {
     const id = setInterval(tick, 1000)
     return () => clearInterval(id)
   }, [])
-  return <p className="text-[8px] text-slate-800 font-mono tracking-wider">{t} CAT</p>
+  // Real time, not decoration — it is the clock the audit trail timestamps against.
+  return <p className="text-xs text-slate-300 font-mono tracking-wide shrink-0 tabular-nums">{t} CAT</p>
 }

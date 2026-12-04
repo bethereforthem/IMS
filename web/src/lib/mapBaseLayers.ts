@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * mapBaseLayers.ts — one definition of the base maps every IMS dashboard offers.
+ * mapBaseLayers.ts — one definition of the base maps every Sentinel dashboard offers.
  *
  * The layer list used to be pasted into each map component, so the four maps
  * that had a switcher offered slightly different sets and the other three
@@ -120,15 +120,15 @@ export function createBaseLayers(
 
 const CONTROL_CSS_ID = 'ims-baselayer-css'
 const CONTROL_CSS = `
-  .leaflet-control-layers { background:#1e293b !important; border:1px solid #334155 !important; border-radius:8px !important;
-    color:#e2e8f0 !important; font-family:'Courier New',monospace !important; font-size:11px !important;
+  .leaflet-control-layers { background:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; border-radius:8px !important;
+    color:rgb(var(--c-slate-200)) !important; font-family:'Courier New',monospace !important; font-size:11px !important;
     box-shadow:0 4px 20px rgba(0,0,0,.6) !important; }
-  .leaflet-control-layers-toggle { background-color:#1e293b !important; border:1px solid #334155 !important;
+  .leaflet-control-layers-toggle { background-color:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important;
     width:36px !important; height:36px !important; }
   .leaflet-control-layers-expanded { padding:10px 14px !important; }
-  .leaflet-control-layers label { color:#cbd5e1 !important; margin-bottom:4px !important; display:flex !important;
+  .leaflet-control-layers label { color:rgb(var(--c-slate-300)) !important; margin-bottom:4px !important; display:flex !important;
     align-items:center !important; gap:6px !important; }
-  .leaflet-control-layers-separator { border-top:1px solid #334155 !important; margin:6px 0 !important; }
+  .leaflet-control-layers-separator { border-top:1px solid rgb(var(--c-slate-700)) !important; margin:6px 0 !important; }
   .leaflet-control-layers-base label span, .leaflet-control-layers-overlays label span { margin-left:4px; }
 `
 

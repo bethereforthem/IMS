@@ -2,33 +2,20 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardShell, NavItem } from '@/components/shared/DashboardShell'
-import {
-  LayoutDashboard, Users, MapPin, Shield, FileText,
-  Radio, Globe, Lock, Activity, AlertTriangle, Crosshair, Brain,
-} from 'lucide-react'
+import { DashboardShell } from '@/components/shared/DashboardShell'
+import { buildNav } from '@/lib/nav'
 
-const nav: NavItem[] = [
-  { label: 'Command Center',    href: '/niss',                icon: LayoutDashboard },
-  { label: 'Field Incidents',   href: '/niss/incidents',      icon: Crosshair },
-  { label: 'AI Intelligence',   href: '/niss/ai',             icon: Brain },
-  { label: 'Alerts & SIEM',     href: '/niss/alerts',         icon: AlertTriangle },
-  { label: 'Suspects',          href: '/niss/suspects',       icon: Users },
-  { label: 'Location Intel',    href: '/niss/location',       icon: MapPin },
-  { label: 'Intelligence Feed', href: '/niss/intelligence',   icon: Activity },
-  { label: 'Cases',             href: '/niss/cases',          icon: FileText },
-  { label: 'Camera Network',    href: '/niss/cameras',        icon: Radio },
-  { label: 'Int\'l Partners',   href: '/niss/partners',       icon: Globe },
-  { label: 'Emergency Lockdown',href: '/niss/lockdown',       icon: Lock },
-  { label: 'Audit Log',         href: '/niss/audit',          icon: Shield },
-]
+// The nav is built by lib/nav.ts for every institution, so this layout only has
+// to say who may be here and what the sidebar is called. See that file for why
+// the entries are identical across services.
+const ALLOWED_ROLES = ['NISS_DIRECTOR', 'NISS_OFFICER', 'SIEM_ANALYST', 'SYSTEM_ADMIN']
 
 export default function NISSLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    if (!loading && (!user || !['NISS', 'SYSTEM'].includes(user.institution))) {
+    if (!loading && (!user || !ALLOWED_ROLES.includes(user.role))) {
       router.replace('/login')
     }
   }, [user, loading, router])
@@ -36,7 +23,9 @@ export default function NISSLayout({ children }: { children: React.ReactNode }) 
   if (loading || !user) return null
 
   return (
-    <DashboardShell nav={nav} institutionLabel="NISS — National Intelligence">
+    <DashboardShell
+      nav={buildNav({ role: user.role, base: '/niss' })}
+    >
       {children}
     </DashboardShell>
   )

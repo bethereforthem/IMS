@@ -1,0 +1,94 @@
+{
+  "_comment": [
+    "SINGLE SOURCE OF TRUTH for what may never leave the database into ml/data.",
+    "Read by ml/ims_ml/deident.py (which enforces it during extraction) and by",
+    "web/scripts/verify-ml-pipeline.js (which re-checks the emitted snapshot).",
+    "Both must agree, so neither may hardcode its own copy.",
+    "",
+    "'columns' are matched case-insensitively as SUBSTRINGS of a column name, so",
+    "'name' also blocks 'full_name', 'facility_name' and 'court_name'. That is",
+    "deliberately over-broad: a facility name is not identifying on its own, but",
+    "an allowlist of what IS safe is the only direction that fails closed. Columns",
+    "that must survive despite matching are named in 'column_exemptions' and each",
+    "one carries a reason.",
+    "",
+    "'value_patterns' are applied to every emitted cell regardless of column name,",
+    "because the thing that actually leaks is a description field nobody renamed."
+  ],
+
+  "columns": [
+    "name", "first", "last", "surname", "alias", "maiden",
+    "national_id", "nid", "passport", "id_number", "identity_number",
+    "phone", "mobile", "telephone", "email", "contact",
+    "address", "domicile", "residence", "street",
+    "photo", "image", "mugshot", "picture", "avatar", "face", "embedding",
+    "biometric", "fingerprint", "iris",
+    "description", "notes", "summary", "remarks", "comment", "narrative",
+    "content", "message", "title", "detail", "reason_text", "free_text",
+    "url", "uri", "file", "media", "attachment", "document",
+    "badge", "username", "password", "token", "secret", "key_hash",
+    "birth", "dob", "date_of_birth", "place_of_birth",
+    "father", "mother", "spouse", "next_of_kin", "kin", "guardian",
+    "ip_address", "device_id", "imei", "plate",
+    "signature", "profile", "raw_data", "report_data"
+  ],
+
+  "column_exemptions": {
+    "_comment": [
+      "Escape hatch for a column the substring rule blocks but the models",
+      "genuinely need. Adding a key here is a deliberate, reviewable act: it must",
+      "say why the field cannot identify a person. It is not a place to silence a",
+      "failing test.",
+      "",
+      "Every other field the three tasks use passes the deny-list unaided — fixed",
+      "enums (source_tag, signal_source, escalation_reasons, custody_status,",
+      "threat_level), administrative units (province/district/sector), and",
+      "timestamps."
+    ],
+    "insecurity_type": "Collides with the 'uri' term ('insecUrIty'), which exists to block media and document URLs. The column itself is a closed enum — THEFT, ASSAULT, DRUG_DEALING, THREATS, SUSPICIOUS_ACTIVITY, DOMESTIC_VIOLENCE, PROPERTY_DAMAGE, OTHER — carrying no free text and no identifier. It is the Task-A signal and the Task-C label source, so dropping it would empty both."
+  },
+
+  "value_patterns": [
+    {
+      "name": "rwanda_national_id",
+      "regex": "\\b[12]\\d{15}\\b",
+      "why": "Rwandan NID is 16 digits beginning 1 or 2. Must never appear in any cell."
+    },
+    {
+      "name": "email_address",
+      "regex": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+      "why": "Direct identifier."
+    },
+    {
+      "name": "rwanda_phone",
+      "regex": "(?:\\+?250|\\b0)7[2-9]\\d{7}\\b",
+      "why": "Rwandan mobile numbers are +2507xxxxxxxx / 07xxxxxxxx."
+    },
+    {
+      "name": "passport_like",
+      "regex": "\\b[A-Z]{2}\\d{6,7}\\b",
+      "why": "Passport / travel-document shaped token."
+    },
+    {
+      "name": "http_url",
+      "regex": "https?://",
+      "why": "Media and document URLs point back at identifying artefacts in storage."
+    },
+    {
+      "name": "uuid",
+      "regex": "\\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\\b",
+      "why": "A raw database UUID is a join key straight back to the named row. Only HMAC'd surrogate keys may leave."
+    },
+    {
+      "name": "long_free_text",
+      "regex": "^.{81,}$",
+      "why": "Nothing the models need is longer than 80 characters. A cell that long is prose, and prose carries names."
+    }
+  ],
+
+  "precision_limits": {
+    "_comment": "Coordinates are not on the column deny-list because Task A is spatial. They are degraded instead: a community report is filed at a person's home, and 4 decimal places is ~11 m — that is an address. 2 dp is ~1.1 km, coarser than the sector we model at, so nothing is lost.",
+    "location_lat": 2,
+    "location_lng": 2
+  }
+}

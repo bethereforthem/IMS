@@ -24,7 +24,7 @@ const colorMap: Record<SourceTag, string> = {
 
 export function SourceTagBadge({ tag }: { tag: SourceTag }) {
   return (
-    <span className={clsx('inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide', colorMap[tag])}>
+    <span className={clsx('inline-block rounded border px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide', colorMap[tag])}>
       {labelMap[tag]}
     </span>
   )

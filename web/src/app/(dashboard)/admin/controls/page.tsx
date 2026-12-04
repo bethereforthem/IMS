@@ -3,17 +3,19 @@
 import { useEffect, useState, useCallback } from 'react'
 import { adminPortalApi, type SystemControl } from '@/lib/api'
 import { Settings, Lock, Unlock, Power, PowerOff, Building } from 'lucide-react'
+import { AsyncButton } from '@/components/shared/AsyncButton'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 // Must match what `institutionForRole` returns, since that is the value stored
 // on a session and compared against the lockdown list. VILLAGE_LEADER is a real
 // institution with its own dashboard and was previously impossible to lock.
 const INSTITUTIONS = ['NISS', 'RNP', 'RIB', 'RDF', 'RCS', 'VILLAGE_LEADER']
 const SERVICES = [
-  { key: 'agent_tracking',    label: 'Agent Tracking' },
-  { key: 'commander_rescue',  label: 'Commander Rescue' },
-  { key: 'sos',               label: 'SOS Emergency' },
+  // 'agent_tracking' and 'sos' were removed in P08 with the subsystem. Their
+  // route prefixes no longer exist, so leaving the switches here would render
+  // two controls that silently govern nothing — worse than no control at all.
+  // database/deprecate_agent_tracking.sql deletes the matching rows.
   { key: 'intelligence',      label: 'Intelligence Events' },
-  { key: 'camera_nodes',      label: 'Camera Nodes' },
   { key: 'interpol',          label: 'INTERPOL Queries' },
 ]
 
@@ -69,17 +71,24 @@ export default function AdminControlsPage() {
   })()
 
   if (loading) {
-    return <div style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>Loading controls…</div>
+    return <div style={{ padding: '60px', textAlign: 'center', color: 'rgb(var(--c-slate-500))' }}>Loading controls…</div>
   }
 
   return (
     <div>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
-        <Settings style={{ width: 22, height: 22, color: '#94a3b8' }} />
+        <Settings style={{ width: 22, height: 22, color: 'rgb(var(--c-slate-400))' }} />
         <div>
-          <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#f1f5f9', margin: 0 }}>System Controls</h1>
-          <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>Global access management — every action is logged</p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 800, color: 'rgb(var(--c-slate-100))', margin: 0 }}>System Controls</h1>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Switches that turn parts of the system off for everybody, or lock a whole institution out. These are emergency measures, not settings — every one of them is recorded against your name."
+            />
+          </div>
+          <p style={{ fontSize: '14px', color: 'rgb(var(--c-slate-500))', margin: 0 }}>Global access management — every action is logged</p>
         </div>
       </div>
 
@@ -88,7 +97,7 @@ export default function AdminControlsPage() {
           background: msg.startsWith('Error') ? '#450a0a' : '#052e16',
           color: msg.startsWith('Error') ? '#fca5a5' : '#6ee7b7',
           border: `1px solid ${msg.startsWith('Error') ? '#ef4444' : '#22c55e'}33`,
-          borderRadius: '6px', padding: '10px 14px', fontSize: '12px', marginBottom: '16px',
+          borderRadius: '6px', padding: '10px 14px', fontSize: '14px', marginBottom: '16px',
         }}>{msg}</div>
       )}
 
@@ -99,29 +108,33 @@ export default function AdminControlsPage() {
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
           <div style={{
-            background: '#0f172a', border: '2px solid #ef4444',
+            background: 'rgb(var(--c-slate-900))', border: '2px solid #ef4444',
             borderRadius: '12px', padding: '24px 28px', maxWidth: '420px', width: '90%',
           }}>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: '#f1f5f9', marginBottom: '12px' }}>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: 'rgb(var(--c-slate-100))', marginBottom: '12px' }}>
               ⚠️ Confirm Action
             </div>
-            <p style={{ fontSize: '13px', color: '#cbd5e1', marginBottom: '20px' }}>
+            <p style={{ fontSize: '15px', color: 'rgb(var(--c-slate-300))', marginBottom: '20px' }}>
               Are you sure you want to <strong style={{ color: '#fca5a5' }}>{confirmAction.label}</strong>?
               This action will be logged in the audit trail.
             </p>
             <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
               <button
                 onClick={() => setConfirmAction(null)}
-                style={{ background: '#1e293b', color: '#94a3b8', border: '1px solid #334155', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px' }}
+                style={{ background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-400))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '14px' }}
               >
                 Cancel
               </button>
-              <button
+              {/* The one control that actually does something destructive here.
+                  It reports while it runs, and refuses a second click, because a
+                  double-fired kill switch is the worst outcome on this screen. */}
+              <AsyncButton
                 onClick={() => apply(confirmAction.action, confirmAction.target)}
-                style={{ background: '#450a0a', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '12px', fontWeight: 700 }}
+                busyLabel="Applying…"
+                style={{ background: '#450a0a', color: '#fca5a5', border: '1px solid #ef4444', borderRadius: '6px', padding: '8px 16px', cursor: 'pointer', fontSize: '14px', fontWeight: 700 }}
               >
                 Confirm
-              </button>
+              </AsyncButton>
             </div>
           </div>
         </div>
@@ -131,20 +144,20 @@ export default function AdminControlsPage() {
 
         {/* Global system lock */}
         <div style={{
-          background: '#0f172a',
-          border: `2px solid ${systemLocked ? '#ef4444' : '#1e293b'}`,
+          background: 'rgb(var(--c-slate-900))',
+          border: `2px solid ${systemLocked ? '#ef4444' : 'rgb(var(--c-slate-800))'}`,
           borderRadius: '10px', padding: '20px',
           boxShadow: systemLocked ? '0 0 24px rgba(239,68,68,0.2)' : 'none',
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '15px', fontWeight: 800, color: '#f1f5f9', marginBottom: '4px' }}>
+              <div style={{ fontSize: '15px', fontWeight: 800, color: 'rgb(var(--c-slate-100))', marginBottom: '4px' }}>
                 {systemLocked ? '🔒 SYSTEM LOCKED' : '🔓 System Lock'}
               </div>
-              <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
+              <p style={{ fontSize: '14px', color: 'rgb(var(--c-slate-500))', margin: 0 }}>
                 {systemLocked
                   ? 'The entire system is locked. Only SYSTEM_ADMIN can access it.'
-                  : 'Lock the entire RCIMS platform. All non-admin access will be blocked immediately.'}
+                  : 'Lock the entire Sentinel platform. All non-admin access will be blocked immediately.'}
               </p>
             </div>
             {systemLocked ? (
@@ -154,7 +167,7 @@ export default function AdminControlsPage() {
                 style={{
                   display: 'flex', alignItems: 'center', gap: '6px',
                   background: '#052e16', color: '#6ee7b7', border: '1px solid #22c55e',
-                  borderRadius: '7px', padding: '10px 18px', fontSize: '13px', cursor: 'pointer', fontWeight: 700,
+                  borderRadius: '7px', padding: '10px 18px', fontSize: '15px', cursor: 'pointer', fontWeight: 700,
                 }}
               >
                 <Unlock style={{ width: 14, height: 14 }} /> Unlock System
@@ -166,7 +179,7 @@ export default function AdminControlsPage() {
                 style={{
                   display: 'flex', alignItems: 'center', gap: '6px',
                   background: '#450a0a', color: '#fca5a5', border: '1px solid #ef4444',
-                  borderRadius: '7px', padding: '10px 18px', fontSize: '13px', cursor: 'pointer', fontWeight: 700,
+                  borderRadius: '7px', padding: '10px 18px', fontSize: '15px', cursor: 'pointer', fontWeight: 700,
                 }}
               >
                 <Lock style={{ width: 14, height: 14 }} /> Emergency Lock
@@ -176,25 +189,25 @@ export default function AdminControlsPage() {
         </div>
 
         {/* Institution lockdowns */}
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
+        <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '10px', padding: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <Building style={{ width: 16, height: 16, color: '#f97316' }} />
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#f1f5f9' }}>Institution Lockdowns</span>
+            <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgb(var(--c-slate-100))' }}>Institution Lockdowns</span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
             {INSTITUTIONS.map(inst => {
               const isLocked = inst in lockdowns
               return (
                 <div key={inst} style={{
-                  background: isLocked ? '#1a0a00' : '#1e293b',
-                  border: `1px solid ${isLocked ? '#f97316' : '#334155'}`,
+                  background: isLocked ? '#1a0a00' : 'rgb(var(--c-slate-800))',
+                  border: `1px solid ${isLocked ? '#f97316' : 'rgb(var(--c-slate-700))'}`,
                   borderRadius: '8px', padding: '12px 14px',
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
                 }}>
                   <div>
-                    <div style={{ fontSize: '13px', fontWeight: 700, color: '#f1f5f9' }}>{inst}</div>
+                    <div style={{ fontSize: '15px', fontWeight: 700, color: 'rgb(var(--c-slate-100))' }}>{inst}</div>
                     {isLocked && (
-                      <div style={{ fontSize: '9px', color: '#f97316', marginTop: '2px' }}>
+                      <div style={{ fontSize: '11px', color: '#f97316', marginTop: '2px' }}>
                         Locked
                       </div>
                     )}
@@ -212,7 +225,7 @@ export default function AdminControlsPage() {
                       color: isLocked ? '#6ee7b7' : '#fde68a',
                       border: `1px solid ${isLocked ? '#22c55e' : '#f97316'}44`,
                       borderRadius: '5px', padding: '5px 10px',
-                      fontSize: '10px', cursor: 'pointer', fontWeight: 700,
+                      fontSize: '12px', cursor: 'pointer', fontWeight: 700,
                     }}
                   >
                     {isLocked ? <><Unlock style={{ width: 10, height: 10 }} /> Unlock</> : <><Lock style={{ width: 10, height: 10 }} /> Lock</>}
@@ -224,10 +237,10 @@ export default function AdminControlsPage() {
         </div>
 
         {/* Service toggles */}
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '20px' }}>
+        <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '10px', padding: '20px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
-            <Power style={{ width: 16, height: 16, color: '#64748b' }} />
-            <span style={{ fontSize: '14px', fontWeight: 700, color: '#f1f5f9' }}>Service Controls</span>
+            <Power style={{ width: 16, height: 16, color: 'rgb(var(--c-slate-500))' }} />
+            <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgb(var(--c-slate-100))' }}>Service Controls</span>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {SERVICES.map(svc => {
@@ -235,12 +248,12 @@ export default function AdminControlsPage() {
               return (
                 <div key={svc.key} style={{
                   display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '10px 14px', background: '#1e293b', borderRadius: '7px',
-                  border: `1px solid ${isDisabled ? '#ef4444' : '#334155'}33`,
+                  padding: '10px 14px', background: 'rgb(var(--c-slate-800))', borderRadius: '7px',
+                  border: `1px solid ${isDisabled ? '#ef4444' : 'rgb(var(--c-slate-700))'}33`,
                 }}>
                   <div>
-                    <div style={{ fontSize: '13px', color: '#f1f5f9', fontWeight: 600 }}>{svc.label}</div>
-                    <div style={{ fontSize: '10px', color: isDisabled ? '#f87171' : '#22c55e', marginTop: '2px' }}>
+                    <div style={{ fontSize: '15px', color: 'rgb(var(--c-slate-100))', fontWeight: 600 }}>{svc.label}</div>
+                    <div style={{ fontSize: '12px', color: isDisabled ? '#f87171' : '#22c55e', marginTop: '2px' }}>
                       {isDisabled ? '● Disabled' : '● Active'}
                     </div>
                   </div>
@@ -257,7 +270,7 @@ export default function AdminControlsPage() {
                       color: isDisabled ? '#6ee7b7' : '#fca5a5',
                       border: `1px solid ${isDisabled ? '#22c55e' : '#ef4444'}44`,
                       borderRadius: '5px', padding: '6px 12px',
-                      fontSize: '11px', cursor: 'pointer', fontWeight: 700,
+                      fontSize: '13px', cursor: 'pointer', fontWeight: 700,
                     }}
                   >
                     {isDisabled

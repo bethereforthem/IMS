@@ -1,5 +1,5 @@
 -- ============================================================
--- RCIMS — Combined Super User Migration
+-- Sentinel — Combined Super User Migration
 -- Paste this entire script into the Supabase SQL Editor and
 -- click "Run". It is safe to run multiple times (idempotent).
 --

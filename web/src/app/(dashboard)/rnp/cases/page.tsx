@@ -8,6 +8,8 @@ import { formatDistanceToNow } from 'date-fns'
 import { Briefcase, Search, Scale, CheckCircle, Clock, FolderOpen, ExternalLink } from 'lucide-react'
 import clsx from 'clsx'
 import type { Case, ClearanceLevel } from '@/types'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { CASE_STATUS, CLASSIFICATION, useGlossary } from '@/lib/glossary'
 
 type CaseStatus = 'ALL' | 'OPEN' | 'UNDER_INVESTIGATION' | 'PROSECUTION' | 'CLOSED' | 'COLD'
 type ClassFilter = ClearanceLevel | 'ALL' | 'UNCLASSIFIED'
@@ -40,6 +42,7 @@ const classBadge: Record<string, string> = {
 }
 
 export default function RNPCasesPage() {
+  const describe = useGlossary()
   const { user } = useAuth()
   const [classFilter, setClassFilter] = useState<ClassFilter>('ALL')
   const [statusFilter, setStatusFilter] = useState<CaseStatus>('ALL')
@@ -166,13 +169,13 @@ export default function RNPCasesPage() {
           <table className="w-full">
             <thead>
               <tr className="border-b border-slate-800 text-left">
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Reference</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Classification</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Lead</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Opened</th>
-                <th className="px-4 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider" />
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Reference</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Title</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Classification</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Lead</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider">Opened</th>
+                <th className="px-4 py-3 text-[13px] font-semibold text-slate-500 uppercase tracking-wider" />
               </tr>
             </thead>
             <tbody>
@@ -206,18 +209,22 @@ export default function RNPCasesPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-200 font-medium max-w-[220px]">{c.title}</td>
                     <td className="px-4 py-3">
-                      <span className={clsx('inline-flex items-center gap-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', statusBadge[c.status])}>
-                        <SIcon className="h-2.5 w-2.5" />
-                        {c.status.replace(/_/g, ' ')}
-                      </span>
+                      <Tooltip content={describe(CASE_STATUS, c.status)}>
+                        <span className={clsx('inline-flex items-center gap-1.5 text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help', statusBadge[c.status])}>
+                          <SIcon className="h-2.5 w-2.5" />
+                          {c.status.replace(/_/g, ' ')}
+                        </span>
+                      </Tooltip>
                     </td>
                     <td className="px-4 py-3">
-                      <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', classBadge[c.classification])}>
-                        {c.classification?.replace('_', ' ') ?? '—'}
-                      </span>
+                      <Tooltip content={describe(CLASSIFICATION, c.classification)}>
+                        <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded cursor-help', classBadge[c.classification])}>
+                          {c.classification?.replace('_', ' ') ?? '—'}
+                        </span>
+                      </Tooltip>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="bg-slate-800 text-slate-300 text-[10px] px-2 py-0.5 rounded-full">
+                      <span className="bg-slate-800 text-slate-300 text-[12px] px-2 py-0.5 rounded-full">
                         {c.lead_institution}
                       </span>
                     </td>
@@ -227,7 +234,7 @@ export default function RNPCasesPage() {
                     <td className="px-4 py-3">
                       <button
                         onClick={() => setOpenCaseId(c.id)}
-                        className="flex items-center gap-1 text-[10px] font-semibold text-rnp border border-rnp/30 rounded px-2 py-0.5 hover:bg-rnp/10 transition-colors"
+                        className="flex items-center gap-1 text-[12px] font-semibold text-rnp border border-rnp/30 rounded px-2 py-0.5 hover:bg-rnp/10 transition-colors"
                       >
                         <ExternalLink className="h-3 w-3" />
                         View

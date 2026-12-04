@@ -7,9 +7,16 @@ declare module 'swagger-ui-react' {
     spec?: object
     url?: string
     docExpansion?: 'list' | 'full' | 'none'
+    /** How deep to expand the Models section. `-1` hides it entirely. */
     defaultModelsExpandDepth?: number
+    /** How deep to expand an individual schema within Models. */
+    defaultModelExpandDepth?: number
     persistAuthorization?: boolean
     tryItOutEnabled?: boolean
+    /** Anchor links per operation, so a tester can share a link to one endpoint. */
+    deepLinking?: boolean
+    /** Render the tag filter box. */
+    filter?: boolean | string
     supportedSubmitMethods?: string[]
     requestInterceptor?: (req: {
       url: string

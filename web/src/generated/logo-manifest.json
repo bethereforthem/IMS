@@ -1,0 +1,53 @@
+{
+  "generated_from": "IMS logos/",
+  "logos": {
+    "INTERNATIONAL": {
+      "src": "/logos/international.png",
+      "source_file": "Interpol logo.png",
+      "bytes": 109687
+    },
+    "NISS": {
+      "src": "/logos/niss.png",
+      "source_file": "NISS logo.png",
+      "bytes": 317323
+    },
+    "RCS": {
+      "src": "/logos/rcs.png",
+      "source_file": "RCS-LOGO.png",
+      "bytes": 279578
+    },
+    "RDF": {
+      "src": "/logos/rdf.png",
+      "source_file": "RDF logo.png",
+      "bytes": 317908
+    },
+    "RIB": {
+      "src": "/logos/rib.png",
+      "source_file": "RIB logo.png",
+      "bytes": 223752
+    },
+    "RNP": {
+      "src": "/logos/rnp.png",
+      "source_file": "RNP_logo-removebg-preview.png",
+      "bytes": 278549
+    },
+    "VILLAGE_LEADER": {
+      "src": "/logos/village_leader.png",
+      "source_file": "Village logo.png",
+      "bytes": 256087
+    },
+    "rwanda": {
+      "src": "/logos/rwanda.svg",
+      "source_file": "Symbol of Rwanda.svg",
+      "bytes": 35199
+    }
+  },
+  "missing": [],
+  "warnings": [
+    "NISS logo.png: 310 KB is large for a header crest rendered at ~40px. Consider an SVG or a downscaled PNG.",
+    "RCS-LOGO.png: 273 KB is large for a header crest rendered at ~40px. Consider an SVG or a downscaled PNG.",
+    "RDF logo.png: 310 KB is large for a header crest rendered at ~40px. Consider an SVG or a downscaled PNG.",
+    "RNP_logo-removebg-preview.png: 272 KB is large for a header crest rendered at ~40px. Consider an SVG or a downscaled PNG.",
+    "Village logo.png: 250 KB is large for a header crest rendered at ~40px. Consider an SVG or a downscaled PNG."
+  ]
+}

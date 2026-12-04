@@ -15,7 +15,10 @@ import type { AlertSeverity, Alert } from '@/types'
 import {
   parseForwardedFrom, stripFwdPrefix, alertSourceInstitution,
   INST_STYLE, SEV_BORDER, SEV_BADGE,
+  describeAlertCard,
 } from '@/lib/alertUtils'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { useTranslation } from '@/components/shared/I18nProvider'
 
 type SeverityFilter = AlertSeverity | 'ALL'
 
@@ -36,6 +39,7 @@ const SEVERITY_ICON_COLOR: Record<AlertSeverity, string> = {
 }
 
 export default function RIBAlertsPage() {
+  const { t } = useTranslation()
   const { user } = useAuth()
   const [severityFilter, setSeverityFilter] = useState<SeverityFilter>('ALL')
   const [actionOnly, setActionOnly] = useState(false)
@@ -65,7 +69,7 @@ export default function RIBAlertsPage() {
       setError(null)
     }).catch(err => {
       // A failed fetch used to be swallowed and rendered as "no alerts".
-      setError(apiErrorMessage(err, 'Could not load alerts.'))
+      setError(apiErrorMessage(err, t('alerts.loadFailed')))
     }).finally(() => setLoading(false))
   }, [])
 
@@ -95,7 +99,7 @@ export default function RIBAlertsPage() {
       // Roll back — an acknowledgement that never reached the database must
       // not be shown as one that did.
       setAlerts(prev => prev.map(a => (a.id === id ? { ...a, is_read: false } : a)))
-      setError(apiErrorMessage(err, 'Could not acknowledge the alert.'))
+      setError(apiErrorMessage(err, t('alerts.ackFailed')))
     } finally {
       setAcking(s => { const next = { ...s }; delete next[id]; return next })
     }
@@ -135,21 +139,25 @@ export default function RIBAlertsPage() {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-bold text-white">RIB Alerts</h1>
+          <h1 className="text-xl font-bold text-white">{t('alerts.title')}</h1>
           <p className="text-sm text-slate-400 mt-0.5">{user?.full_name} · {user?.role?.replace('_', ' ')}</p>
         </div>
         <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-800 px-3 py-1.5 rounded-lg">
           <div className="h-1.5 w-1.5 rounded-full bg-rib animate-pulse" />
-          RIB Intel Unit · live 30s
+          RIB Intel Unit · {t('alerts.live')}
         </div>
       </div>
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Alerts" value={alerts.length} icon={Bell} />
-        <StatCard label="Critical" value={criticalCount} icon={ShieldAlert} variant="danger" sub="Immediate action required" />
-        <StatCard label="Unread" value={unreadCount} icon={BellOff} variant="warn" sub="Awaiting review" />
-        <StatCard label="Action Required" value={actionRequiredCount} icon={AlertTriangle} sub="Pending response" />
+        <StatCard label={t('alerts.total')} value={alerts.length} icon={Bell}
+          description={t('alerts.descTotal')} />
+        <StatCard label={t('alerts.critical')} value={criticalCount} icon={ShieldAlert} variant="danger" sub={t('alerts.subImmediateAction')}
+          description={t('alerts.descCritical')} />
+        <StatCard label={t('alerts.unread')} value={unreadCount} icon={BellOff} variant="warn" sub={t('alerts.subAwaitingReview')}
+          description={t('alerts.descUnread')} />
+        <StatCard label={t('alerts.actionRequired')} value={actionRequiredCount} icon={AlertTriangle} sub={t('alerts.subPendingResponse')}
+          description={t('alerts.descAction')} />
       </div>
 
       {/* Filters */}
@@ -160,7 +168,7 @@ export default function RIBAlertsPage() {
               key={s}
               onClick={() => setSeverityFilter(s)}
               className={clsx(
-                'text-[11px] font-semibold uppercase px-3 py-1 rounded-full border transition-colors',
+                'text-[13px] font-semibold uppercase px-3 py-1 rounded-full border transition-colors',
                 severityFilter === s
                   ? 'bg-rib border-rib text-white'
                   : 'border-slate-700 text-slate-400 hover:border-slate-500 hover:text-slate-200'
@@ -175,7 +183,7 @@ export default function RIBAlertsPage() {
           <input
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Search title, message or suspect…"
+            placeholder={t('alerts.searchPlaceholder')}
             className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-800 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-rib/50"
           />
         </div>
@@ -188,7 +196,7 @@ export default function RIBAlertsPage() {
               ? <ToggleRight className="h-5 w-5 text-rib" />
               : <ToggleLeft  className="h-5 w-5 text-slate-600" />
             }
-            Action Required Only
+            {t('alerts.filterActionOnly')}
           </button>
           <span className="text-xs text-slate-500 bg-slate-800 px-2.5 py-1 rounded-full">
             {loading ? 'Loading…' : `${filtered.length} of ${alerts.length} alert${alerts.length !== 1 ? 's' : ''}`}
@@ -224,82 +232,83 @@ export default function RIBAlertsPage() {
           const fwdFrom      = parseForwardedFrom(alert.title)
           const cleanedTitle = stripFwdPrefix(alert.title)
           return (
-            <div
-              key={alert.id}
-              className={clsx(
-                'rounded-xl border border-slate-800 bg-slate-900 p-4 border-l-4 flex gap-4',
-                SEV_BORDER[alert.severity],
-                isRead ? 'opacity-70' : ''
-              )}
-            >
-              {/* Icon */}
-              <div className="shrink-0 pt-0.5">
-                <SeverityIcon className={clsx('h-5 w-5', SEVERITY_ICON_COLOR[alert.severity])} />
-              </div>
-
-              {/* Body */}
-              <div className="flex-1 min-w-0 space-y-2">
-                <div className="flex items-start gap-1.5 flex-wrap">
-                  <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
-                    {alert.severity}
-                  </span>
-                  {srcInst && INST_STYLE[srcInst] && (
-                    <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
-                      {fwdFrom ? `↩ FROM ${INST_STYLE[srcInst].label}` : INST_STYLE[srcInst].label}
-                    </span>
-                  )}
-                  {alert.requires_action && (
-                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded text-rib bg-teal-950 border border-rib/20">
-                      Action Required
-                    </span>
-                  )}
-                  {isRead && (
-                    <span className="text-[10px] text-slate-600 font-medium">Read</span>
-                  )}
-                </div>
-
-                <p className="text-sm font-bold text-slate-100">{cleanedTitle}</p>
-                <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{alert.message}</p>
-
-                <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500">
-                  <SourceTagBadge tag={alert.source_tag} />
-                  {alert.suspect_name && (
-                    <span className="font-medium text-slate-400">· {alert.suspect_name}</span>
-                  )}
-                </div>
-              </div>
-
-              {/* Right side */}
-              <div className="shrink-0 flex flex-col items-end gap-2">
-                {isRead ? (
-                  <span className="flex items-center gap-1 text-[10px] font-semibold text-green-500">
-                    <Check className="h-3 w-3" /> Acknowledged
-                  </span>
-                ) : canAcknowledge ? (
-                  <button
-                    onClick={e => acknowledge(alert.id, e)}
-                    disabled={acking[alert.id]}
-                    title="Acknowledge this alert"
-                    className="flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded border border-rib/30 text-rib hover:bg-rib/10 transition-colors disabled:opacity-50"
-                  >
-                    {acking[alert.id]
-                      ? <Loader2 className="h-3 w-3 animate-spin" />
-                      : <Check className="h-3 w-3" />}
-                    Acknowledge
-                  </button>
-                ) : (
-                  <span className="text-[10px] text-slate-600">Unread</span>
+            <Tooltip key={alert.id} content={describeAlertCard(t, alert, isRead)}>
+              <div
+                className={clsx(
+                  'rounded-xl border border-slate-800 bg-slate-900 p-4 border-l-4 flex gap-4',
+                  SEV_BORDER[alert.severity],
+                  isRead ? 'opacity-70' : ''
                 )}
-                <div className="text-right">
-                  <p className="text-[10px] text-slate-500 whitespace-nowrap">
-                    {formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}
-                  </p>
-                  <p className="text-[10px] text-slate-600 whitespace-nowrap">
-                    {format(new Date(alert.created_at), 'MMM d, HH:mm')}
-                  </p>
+              >
+                {/* Icon */}
+                <div className="shrink-0 pt-0.5">
+                  <SeverityIcon className={clsx('h-5 w-5', SEVERITY_ICON_COLOR[alert.severity])} />
+                </div>
+
+                {/* Body */}
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-start gap-1.5 flex-wrap">
+                    <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', SEV_BADGE[alert.severity])}>
+                      {alert.severity}
+                    </span>
+                    {srcInst && INST_STYLE[srcInst] && (
+                      <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', INST_STYLE[srcInst].badge)}>
+                        {fwdFrom ? `↩ FROM ${INST_STYLE[srcInst].label}` : INST_STYLE[srcInst].label}
+                      </span>
+                    )}
+                    {alert.requires_action && (
+                      <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded text-rib bg-teal-950 border border-rib/20">
+                        Action Required
+                      </span>
+                    )}
+                    {isRead && (
+                      <span className="text-[12px] text-slate-600 font-medium">Read</span>
+                    )}
+                  </div>
+
+                  <p className="text-sm font-bold text-slate-100">{cleanedTitle}</p>
+                  <p className="text-xs text-slate-400 leading-relaxed line-clamp-3">{alert.message}</p>
+
+                  <div className="flex flex-wrap items-center gap-3 text-[13px] text-slate-500">
+                    <SourceTagBadge tag={alert.source_tag} />
+                    {alert.suspect_name && (
+                      <span className="font-medium text-slate-400">· {alert.suspect_name}</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right side */}
+                <div className="shrink-0 flex flex-col items-end gap-2">
+                  {isRead ? (
+                    <span className="flex items-center gap-1 text-[12px] font-semibold text-green-500">
+                      <Check className="h-3 w-3" /> Acknowledged
+                    </span>
+                  ) : canAcknowledge ? (
+                    <button
+                      onClick={e => acknowledge(alert.id, e)}
+                      disabled={acking[alert.id]}
+                      title={t('alerts.acknowledge')}
+                      className="flex items-center gap-1 text-[12px] font-semibold px-2 py-0.5 rounded border border-rib/30 text-rib hover:bg-rib/10 transition-colors disabled:opacity-50"
+                    >
+                      {acking[alert.id]
+                        ? <Loader2 className="h-3 w-3 animate-spin" />
+                        : <Check className="h-3 w-3" />}
+                      Acknowledge
+                    </button>
+                  ) : (
+                    <span className="text-[12px] text-slate-600">Unread</span>
+                  )}
+                  <div className="text-right">
+                    <p className="text-[12px] text-slate-500 whitespace-nowrap">
+                      {formatDistanceToNow(new Date(alert.created_at), { addSuffix: true })}
+                    </p>
+                    <p className="text-[12px] text-slate-600 whitespace-nowrap">
+                      {format(new Date(alert.created_at), 'MMM d, HH:mm')}
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            </Tooltip>
           )
         })}
       </div>

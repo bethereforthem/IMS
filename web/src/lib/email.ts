@@ -22,7 +22,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IMS Authentication Code</title>
+  <title>Sentinel Authentication Code</title>
   <style>
     body { margin: 0; padding: 0; background-color: #0a0f1e; font-family: 'Segoe UI', Arial, sans-serif; }
     .wrapper { max-width: 600px; margin: 40px auto; background-color: #0d1730; border: 1px solid #1e3a5f; border-radius: 8px; overflow: hidden; }
@@ -48,12 +48,12 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
 <body>
   <div class="wrapper">
     <div class="header">
-      <p class="header-title">Rwanda Intelligence Management System</p>
+      <p class="header-title">Sentinel — National Intelligence Platform</p>
       <h1 class="header-subtitle">Secure Authentication Code</h1>
     </div>
     <div class="body">
       <p class="greeting">Hello, <strong>${name}</strong>.</p>
-      <p class="greeting">A login attempt has been initiated for your IMS account. Use the verification code below to complete authentication.</p>
+      <p class="greeting">A login attempt has been initiated for your Sentinel account. Use the verification code below to complete authentication.</p>
 
       <p class="otp-label">Your One-Time Password</p>
       <div class="otp-box">
@@ -65,7 +65,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
       </div>
 
       <div class="warning-box">
-        <p>&#128274; <strong>Security Notice:</strong> Do not share this code with anyone, including IMS support staff. No legitimate IMS personnel will ever ask for your OTP. If you did not initiate this login, contact your security officer immediately.</p>
+        <p>&#128274; <strong>Security Notice:</strong> Do not share this code with anyone, including Sentinel support staff. No legitimate Sentinel personnel will ever ask for your OTP. If you did not initiate this login, contact your security officer immediately.</p>
       </div>
 
       <p style="color: #64748b; font-size: 13px; margin: 0;">
@@ -75,7 +75,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
     <hr class="footer-divider" />
     <div class="footer">
       <p class="classified">CLASSIFIED — OFFICIAL USE ONLY</p>
-      <p style="margin-top: 8px;">Rwanda Intelligence Management System &bull; OpCom Division</p>
+      <p style="margin-top: 8px;">Sentinel — National Intelligence Platform &bull; OpCom Division</p>
       <p>This is an automated message. Do not reply to this email.</p>
     </div>
   </div>
@@ -86,7 +86,7 @@ export async function sendOtpEmail(to: string, name: string, otp: string): Promi
   await transporter.sendMail({
     from: process.env.EMAIL_FROM,
     to,
-    subject: '[IMS] Your Secure Login Code',
+    subject: '[Sentinel] Your Secure Login Code',
     html,
   })
 }

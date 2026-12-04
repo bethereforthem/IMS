@@ -10,6 +10,10 @@ import {
   Loader2, Printer, BookOpen,
 } from 'lucide-react'
 import type { Case } from '@/types'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { CASE_STATUS, useGlossary } from '@/lib/glossary'
 
 export type CaseDetail = Case & {
   category?: string
@@ -68,6 +72,8 @@ const THREAT_BADGE: Record<string, string> = {
 }
 
 export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const describe = useGlossary()
+  const confirm = useConfirm()
   const router = useRouter()
   const { user } = useAuth()
   const [detail, setDetail] = useState<CaseDetail | null>(null)
@@ -86,6 +92,15 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
 
   async function handleDownloadPdf() {
     if (!detail) return
+
+    if (!await confirm({
+      title: 'Download the investigation report?',
+      message: 'A classified document leaves the system as a file on your device. You remain accountable for where it goes next.',
+      details: [`Case: ${detail.case_reference} · ${detail.title}`],
+      confirmLabel: 'Download',
+      tone: 'download',
+    })) return
+
     setPdfBusy(true)
     try {
       const { generateInvestigationPdf } = await import('@/lib/report-pdf')
@@ -153,7 +168,7 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
               {detail ? detail.case_reference : 'Loading…'}
             </span>
             {detail?.classification && (
-              <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', CLASSIFICATION_BADGE[detail.classification] ?? 'text-slate-400 bg-slate-800')}>
+              <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', CLASSIFICATION_BADGE[detail.classification] ?? 'text-slate-400 bg-slate-800')}>
                 {detail.classification.replace('_', ' ')}
               </span>
             )}
@@ -184,14 +199,16 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
               <div>
                 <h2 className="text-lg font-bold text-white leading-snug">{detail.title}</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <span className={clsx('text-[10px] font-bold uppercase px-2 py-0.5 rounded', STATUS_BADGE[detail.status] ?? 'text-slate-400 bg-slate-800')}>
-                    {detail.status.replace(/_/g, ' ')}
-                  </span>
-                  <span className={clsx('text-[10px] font-bold uppercase px-2 py-0.5 rounded border', INSTITUTION_BADGE[detail.lead_institution] ?? 'bg-slate-800 text-slate-400')}>
+                  <Tooltip content={describe(CASE_STATUS, detail.status)}>
+                    <span className={clsx('text-[12px] font-bold uppercase px-2 py-0.5 rounded cursor-help', STATUS_BADGE[detail.status] ?? 'text-slate-400 bg-slate-800')}>
+                      {detail.status.replace(/_/g, ' ')}
+                    </span>
+                  </Tooltip>
+                  <span className={clsx('text-[12px] font-bold uppercase px-2 py-0.5 rounded border', INSTITUTION_BADGE[detail.lead_institution] ?? 'bg-slate-800 text-slate-400')}>
                     Lead: {detail.lead_institution}
                   </span>
                   {detail.category && (
-                    <span className="flex items-center gap-1 text-[10px] font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
+                    <span className="flex items-center gap-1 text-[12px] font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
                       <Tag className="h-3 w-3" />
                       {detail.category}
                     </span>
@@ -204,7 +221,7 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
                 <div className="bg-slate-800/60 rounded-lg p-3 flex items-start gap-2">
                   <Calendar className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
                   <div>
-                    <p className="text-[10px] text-slate-500 uppercase tracking-wider">Opened</p>
+                    <p className="text-[12px] text-slate-500 uppercase tracking-wider">Opened</p>
                     <p className="text-xs text-slate-200 mt-0.5">
                       {format(new Date(detail.created_at), 'dd MMM yyyy')}
                     </p>
@@ -214,7 +231,7 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
                   <div className="bg-slate-800/60 rounded-lg p-3 flex items-start gap-2">
                     <Clock className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">Incident Date</p>
+                      <p className="text-[12px] text-slate-500 uppercase tracking-wider">Incident Date</p>
                       <p className="text-xs text-slate-200 mt-0.5">
                         {format(new Date(detail.incident_date), 'dd MMM yyyy')}
                       </p>
@@ -225,7 +242,7 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
                   <div className="bg-slate-800/60 rounded-lg p-3 flex items-start gap-2 col-span-2">
                     <MapPin className="h-4 w-4 text-slate-500 mt-0.5 shrink-0" />
                     <div>
-                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">Location</p>
+                      <p className="text-[12px] text-slate-500 uppercase tracking-wider">Location</p>
                       <p className="text-xs text-slate-200 mt-0.5">{detail.location_name}</p>
                     </div>
                   </div>
@@ -245,7 +262,7 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
               {/* Progress */}
               {PROGRESS_CONFIG[detail.status] && (
                 <div>
-                  <div className="flex items-center justify-between text-[10px] text-slate-500 mb-1.5">
+                  <div className="flex items-center justify-between text-[12px] text-slate-500 mb-1.5">
                     <span className="font-semibold uppercase tracking-wider">Case Progress</span>
                     <span>{PROGRESS_CONFIG[detail.status].pct}%</span>
                   </div>
@@ -277,17 +294,17 @@ export function CaseDetailModal({ caseId, onClose }: { caseId: string; onClose: 
                           </div>
                           <div>
                             <p className="text-xs font-semibold text-slate-200">{s.full_name}</p>
-                            <p className="text-[10px] text-slate-500 font-mono">{s.ims_reference}</p>
+                            <p className="text-[12px] text-slate-500 font-mono">{s.ims_reference}</p>
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
                           {s.role && (
-                            <span className="text-[10px] text-slate-500 bg-slate-700 px-2 py-0.5 rounded">
+                            <span className="text-[12px] text-slate-500 bg-slate-700 px-2 py-0.5 rounded">
                               {s.role}
                             </span>
                           )}
                           {s.threat_level && (
-                            <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', THREAT_BADGE[s.threat_level] ?? 'text-slate-400 bg-slate-800')}>
+                            <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', THREAT_BADGE[s.threat_level] ?? 'text-slate-400 bg-slate-800')}>
                               {s.threat_level}
                             </span>
                           )}

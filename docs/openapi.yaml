@@ -1,7 +1,7 @@
 openapi: 3.0.3
 
 info:
-  title: IMS v3.0 — Rwanda Intelligence Management System API
+  title: Sentinel API v3.0
   description: |
     Multi-institution law enforcement intelligence API.
 

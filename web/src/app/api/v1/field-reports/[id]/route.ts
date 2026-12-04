@@ -18,9 +18,6 @@ export const GET = withAuth(
           *,
           users!field_reports_agent_id_fkey(
             full_name, badge_number, institution, role
-          ),
-          agent_tracking_sessions(
-            id, status, started_at, paused_at, closed_at, total_pings
           )
         `)
         .eq('id', id)
@@ -42,14 +39,12 @@ export const GET = withAuth(
 
       const r = data as Record<string, unknown> & {
         users?: Record<string, unknown> | null
-        agent_tracking_sessions?: Record<string, unknown>[] | null
       }
       return apiSuccess({
         ...r,
         agent_name: r.users?.full_name ?? null,
         agent_badge: r.users?.badge_number ?? null,
         agent_institution: r.users?.institution ?? null,
-        tracking_session: r.agent_tracking_sessions?.[0] ?? null,
       })
     } catch (err) {
       console.error('[field-reports/:id GET]', err)

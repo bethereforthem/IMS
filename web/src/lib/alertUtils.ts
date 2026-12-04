@@ -1,4 +1,6 @@
 import type { Alert, AlertSeverity } from '@/types'
+import type { TranslationKey } from '@/lib/i18n'
+import { ALERT_SEVERITY } from '@/lib/glossary'
 
 export type KnownInstitution = 'NISS' | 'RNP' | 'RDF' | 'RIB' | 'RCS' | 'VILLAGE_LEADER'
 
@@ -24,7 +26,6 @@ const SRC_TAG_INST: Record<string, KnownInstitution | null> = {
   NID_SCAN:          null,
   NID_MANUAL:        null,
   SYSTEM_ALERT:      null,
-  SOS_EMERGENCY:     null,
   OFFICER_NID_CHECK: null,
 }
 
@@ -62,4 +63,36 @@ export const SEV_ICON_CLS: Record<AlertSeverity, string> = {
   HIGH:     'text-orange-400',
   MEDIUM:   'text-amber-400',
   LOW:      'text-blue-400',
+}
+
+/**
+ * The explanation of an alert card, shown on hover, in the operator's language.
+ *
+ * Four screens render the same card — RIB, RNP, RCS and the village leaders' —
+ * and before this each explained severity slightly differently or not at all.
+ *
+ * The sentence is assembled from whole translated clauses, never from words:
+ * word order differs between English, Kinyarwanda and French, and a sentence
+ * built by concatenating fragments is untranslatable by construction. It is
+ * built rather than stored because what a card means depends on its own state —
+ * an unread critical alert and a read low one are not the same object, and
+ * saying "this is an alert" to both helps nobody.
+ *
+ * `t` is passed in rather than taken from a hook so this stays a plain function
+ * usable from anywhere, including inside a `.map()` whose callback has already
+ * shadowed the name `t`.
+ */
+export function describeAlertCard(
+  t: (key: TranslationKey) => string,
+  alert: Pick<Alert, 'severity'> & {
+    is_read?: boolean | null
+    action_required?: boolean | null
+  },
+  isRead?: boolean,
+): string {
+  const read = isRead ?? !!alert.is_read
+  const parts = [t('alertCard.what'), t(ALERT_SEVERITY[alert.severity])]
+  if (alert.action_required) parts.push(t('alertCard.action'))
+  parts.push(t(read ? 'alertCard.read' : 'alertCard.unread'))
+  return parts.join(' ')
 }

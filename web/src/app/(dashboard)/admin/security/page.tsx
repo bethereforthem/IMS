@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from 'react'
 import { adminPortalApi, type SecurityIncident } from '@/lib/api'
 import { formatDistanceToNow } from 'date-fns'
 import { ShieldAlert, CheckCircle } from 'lucide-react'
+import { AsyncButton } from '@/components/shared/AsyncButton'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 const SEVERITY_COLOR: Record<string, string> = {
   CRITICAL: '#ef4444',
@@ -81,8 +83,15 @@ export default function AdminSecurityPage() {
       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '20px' }}>
         <ShieldAlert style={{ width: 22, height: 22, color: '#ef4444' }} />
         <div style={{ flex: 1 }}>
-          <h1 style={{ fontSize: '20px', fontWeight: 800, color: '#f1f5f9', margin: 0 }}>Security / IDS</h1>
-          <p style={{ fontSize: '12px', color: '#64748b', margin: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 style={{ fontSize: '20px', fontWeight: 800, color: 'rgb(var(--c-slate-100))', margin: 0 }}>Security / IDS</h1>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Things the system noticed about how it was being used — a sign-in from outside the country, a VPN, repeated failures. Each card is a question to answer, not a finding: resolving one records that a person looked at it and decided."
+            />
+          </div>
+          <p style={{ fontSize: '14px', color: 'rgb(var(--c-slate-500))', margin: 0 }}>
             Intrusion Detection System — {incidentTotal} {showResolved ? 'resolved' : 'open'} incident{incidentTotal === 1 ? '' : 's'}
             {incidentTotal > incidents.length && ` · showing latest ${incidents.length}`}
           </p>
@@ -91,10 +100,10 @@ export default function AdminSecurityPage() {
           <button
             onClick={() => setShowResolved(false)}
             style={{
-              background: !showResolved ? '#450a0a' : '#1e293b',
-              color: !showResolved ? '#fca5a5' : '#64748b',
-              border: `1px solid ${!showResolved ? '#ef4444' : '#334155'}`,
-              borderRadius: '6px', padding: '6px 14px', fontSize: '12px', cursor: 'pointer', fontWeight: 700,
+              background: !showResolved ? '#450a0a' : 'rgb(var(--c-slate-800))',
+              color: !showResolved ? '#fca5a5' : 'rgb(var(--c-slate-500))',
+              border: `1px solid ${!showResolved ? '#ef4444' : 'rgb(var(--c-slate-700))'}`,
+              borderRadius: '6px', padding: '6px 14px', fontSize: '14px', cursor: 'pointer', fontWeight: 700,
             }}
           >
             Open
@@ -102,10 +111,10 @@ export default function AdminSecurityPage() {
           <button
             onClick={() => setShowResolved(true)}
             style={{
-              background: showResolved ? '#052e16' : '#1e293b',
-              color: showResolved ? '#6ee7b7' : '#64748b',
-              border: `1px solid ${showResolved ? '#22c55e' : '#334155'}`,
-              borderRadius: '6px', padding: '6px 14px', fontSize: '12px', cursor: 'pointer', fontWeight: 700,
+              background: showResolved ? '#052e16' : 'rgb(var(--c-slate-800))',
+              color: showResolved ? '#6ee7b7' : 'rgb(var(--c-slate-500))',
+              border: `1px solid ${showResolved ? '#22c55e' : 'rgb(var(--c-slate-700))'}`,
+              borderRadius: '6px', padding: '6px 14px', fontSize: '14px', cursor: 'pointer', fontWeight: 700,
             }}
           >
             Resolved
@@ -117,22 +126,22 @@ export default function AdminSecurityPage() {
         <div role="alert" style={{
           background: '#450a0a', border: '1px solid #ef4444', borderRadius: '8px',
           padding: '10px 14px', marginBottom: '14px',
-          color: '#fca5a5', fontSize: '12px', fontWeight: 600,
+          color: '#fca5a5', fontSize: '14px', fontWeight: 600,
         }}>
           {error}
         </div>
       )}
 
       {loading ? (
-        <div style={{ padding: '60px', textAlign: 'center', color: '#64748b' }}>Loading incidents…</div>
+        <div style={{ padding: '60px', textAlign: 'center', color: 'rgb(var(--c-slate-500))' }}>Loading incidents…</div>
       ) : incidents.length === 0 ? (
         <div style={{
           padding: '60px', textAlign: 'center',
-          background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px',
+          background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '10px',
         }}>
           <CheckCircle style={{ width: 32, height: 32, color: '#22c55e', margin: '0 auto 12px' }} />
           <div style={{ color: '#22c55e', fontWeight: 700, fontSize: '15px' }}>All clear</div>
-          <div style={{ color: '#64748b', fontSize: '12px', marginTop: '4px' }}>No {showResolved ? 'resolved' : 'open'} incidents</div>
+          <div style={{ color: 'rgb(var(--c-slate-500))', fontSize: '14px', marginTop: '4px' }}>No {showResolved ? 'resolved' : 'open'} incidents</div>
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -140,9 +149,9 @@ export default function AdminSecurityPage() {
             <div
               key={i.id}
               style={{
-                background: '#0f172a',
-                border: `1px solid ${SEVERITY_COLOR[i.severity] ?? '#334155'}44`,
-                borderLeft: `4px solid ${SEVERITY_COLOR[i.severity] ?? '#64748b'}`,
+                background: 'rgb(var(--c-slate-900))',
+                border: `1px solid ${SEVERITY_COLOR[i.severity] ?? 'rgb(var(--c-slate-700))'}44`,
+                borderLeft: `4px solid ${SEVERITY_COLOR[i.severity] ?? 'rgb(var(--c-slate-500))'}`,
                 borderRadius: '8px',
                 padding: '14px 16px',
               }}
@@ -152,42 +161,42 @@ export default function AdminSecurityPage() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px', flexWrap: 'wrap' }}>
                     <span style={{
-                      background: SEVERITY_BG[i.severity] ?? '#1e293b',
-                      color: SEVERITY_COLOR[i.severity] ?? '#94a3b8',
-                      fontSize: '10px', fontWeight: 900,
+                      background: SEVERITY_BG[i.severity] ?? 'rgb(var(--c-slate-800))',
+                      color: SEVERITY_COLOR[i.severity] ?? 'rgb(var(--c-slate-400))',
+                      fontSize: '12px', fontWeight: 900,
                       padding: '2px 8px', borderRadius: '4px', letterSpacing: '0.5px',
                     }}>
                       {i.severity}
                     </span>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#f1f5f9' }}>
+                    <span style={{ fontSize: '15px', fontWeight: 700, color: 'rgb(var(--c-slate-100))' }}>
                       {TYPE_LABEL[i.incident_type] ?? i.incident_type}
                     </span>
                     {i.auto_blocked && (
-                      <span style={{ background: '#1e3a5f', color: '#93c5fd', fontSize: '9px', fontWeight: 700, padding: '2px 6px', borderRadius: '3px' }}>
+                      <span style={{ background: 'rgb(var(--c-slate-800))', color: '#93c5fd', fontSize: '11px', fontWeight: 700, padding: '2px 6px', borderRadius: '3px' }}>
                         AUTO-BLOCKED
                       </span>
                     )}
                   </div>
 
-                  <p style={{ fontSize: '12px', color: '#cbd5e1', margin: '0 0 8px', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '14px', color: 'rgb(var(--c-slate-300))', margin: '0 0 8px', lineHeight: 1.5 }}>
                     {i.description}
                   </p>
 
                   <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                    <div style={{ fontSize: '10px', color: '#64748b' }}>
-                      <span style={{ color: '#94a3b8', fontWeight: 600 }}>User:</span> {i.full_name ?? i.badge_number} ({i.institution})
+                    <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
+                      <span style={{ color: 'rgb(var(--c-slate-400))', fontWeight: 600 }}>User:</span> {i.full_name ?? i.badge_number} ({i.institution})
                     </div>
-                    <div style={{ fontSize: '10px', color: '#64748b' }}>
-                      <span style={{ color: '#94a3b8', fontWeight: 600 }}>IP:</span> {i.ip_address ?? 'unknown'}
+                    <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
+                      <span style={{ color: 'rgb(var(--c-slate-400))', fontWeight: 600 }}>IP:</span> {i.ip_address ?? 'unknown'}
                       {i.country_name ? ` · ${i.country_name}` : ''}
                     </div>
-                    <div style={{ fontSize: '10px', color: '#64748b' }}>
+                    <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
                       {formatDistanceToNow(new Date(i.created_at), { addSuffix: true })}
                     </div>
                   </div>
 
                   {i.resolved && i.resolved_at && (
-                    <div style={{ marginTop: '8px', fontSize: '10px', color: '#6ee7b7' }}>
+                    <div style={{ marginTop: '8px', fontSize: '12px', color: '#6ee7b7' }}>
                       ✓ Resolved {formatDistanceToNow(new Date(i.resolved_at), { addSuffix: true })}
                       {i.resolution_notes ? ` — ${i.resolution_notes}` : ''}
                     </div>
@@ -202,12 +211,12 @@ export default function AdminSecurityPage() {
                       onChange={e => setNotes(prev => ({ ...prev, [i.id]: e.target.value }))}
                       placeholder="Resolution notes…"
                       style={{
-                        background: '#1e293b', border: '1px solid #334155',
-                        color: '#f1f5f9', borderRadius: '5px',
-                        padding: '5px 8px', fontSize: '11px', outline: 'none', width: '100%', boxSizing: 'border-box',
+                        background: 'rgb(var(--c-slate-800))', border: '1px solid rgb(var(--c-slate-700))',
+                        color: 'rgb(var(--c-slate-100))', borderRadius: '5px',
+                        padding: '5px 8px', fontSize: '13px', outline: 'none', width: '100%', boxSizing: 'border-box',
                       }}
                     />
-                    <button
+                    <AsyncButton busyLabel="Resolving…"
                       onClick={() => handleResolve(i.id)}
                       disabled={resolvingId === i.id}
                       style={{
@@ -215,13 +224,13 @@ export default function AdminSecurityPage() {
                         background: '#052e16', color: '#6ee7b7',
                         border: '1px solid #22c55e33',
                         borderRadius: '5px', padding: '6px 12px',
-                        fontSize: '11px', cursor: 'pointer', fontWeight: 700,
+                        fontSize: '13px', cursor: 'pointer', fontWeight: 700,
                         opacity: resolvingId === i.id ? 0.5 : 1,
                       }}
                     >
                       <CheckCircle style={{ width: 12, height: 12 }} />
                       {resolvingId === i.id ? 'Resolving…' : 'Mark Resolved'}
-                    </button>
+                    </AsyncButton>
                   </div>
                 )}
               </div>

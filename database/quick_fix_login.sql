@@ -1,5 +1,5 @@
 -- ============================================================================
--- RCIMS — Quick Login Fix
+-- Sentinel — Quick Login Fix
 -- Run this ENTIRE script in the Supabase SQL Editor to fix authentication.
 --
 -- What it does:

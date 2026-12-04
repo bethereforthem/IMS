@@ -2,7 +2,7 @@
 
 /**
  * Map navigation kit — attaches Google-Maps-style tools to an existing
- * Leaflet map used by the IMS dashboards:
+ * Leaflet map used by the Sentinel dashboards:
  *
  *  • location search (Nominatim via /api/v1/geo/search)
  *  • directions with multiple waypoints (OSRM via /api/v1/geo/route)
@@ -36,24 +36,24 @@ export interface MapNavHandle {
 
 const PANEL_CSS_ID = 'ims-mapnav-css'
 const PANEL_CSS = `
-  .ims-nav-panel { background:#0f172aee; border:1px solid #334155; border-radius:10px; color:#e2e8f0;
+  .ims-nav-panel { background:rgb(var(--c-slate-900) / 0.93); border:1px solid rgb(var(--c-slate-700)); border-radius:10px; color:rgb(var(--c-slate-200));
     font-family:system-ui,sans-serif; width:270px; max-width:calc(100vw - 90px); box-shadow:0 6px 24px rgba(0,0,0,.55); overflow:hidden; }
-  .ims-nav-head { display:flex; align-items:center; gap:8px; padding:9px 12px; background:#1e293b; cursor:pointer; user-select:none; }
+  .ims-nav-head { display:flex; align-items:center; gap:8px; padding:9px 12px; background:rgb(var(--c-slate-800)); cursor:pointer; user-select:none; }
   .ims-nav-head b { font-size:12px; letter-spacing:.4px; flex:1; }
   .ims-nav-body { padding:10px 12px; display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto; }
-  .ims-nav-input { width:100%; box-sizing:border-box; background:#1e293b; border:1px solid #334155; border-radius:7px;
-    color:#e2e8f0; font-size:12px; padding:7px 9px; outline:none; }
+  .ims-nav-input { width:100%; box-sizing:border-box; background:rgb(var(--c-slate-800)); border:1px solid rgb(var(--c-slate-700)); border-radius:7px;
+    color:rgb(var(--c-slate-200)); font-size:12px; padding:7px 9px; outline:none; }
   .ims-nav-input:focus { border-color:#38bdf8; }
   .ims-nav-results { display:flex; flex-direction:column; gap:2px; }
-  .ims-nav-result { display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:11px; color:#cbd5e1; }
-  .ims-nav-result:hover { background:#1e293b; }
+  .ims-nav-result { display:flex; align-items:center; gap:6px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:11px; color:rgb(var(--c-slate-300)); }
+  .ims-nav-result:hover { background:rgb(var(--c-slate-800)); }
   .ims-nav-result button { background:#0ea5e9; color:#fff; border:none; border-radius:5px; font-size:10px; font-weight:700;
     padding:3px 7px; cursor:pointer; flex-shrink:0; }
-  .ims-nav-wprow { display:flex; align-items:center; gap:7px; font-size:11px; background:#1e293b; border-radius:7px; padding:6px 8px; }
+  .ims-nav-wprow { display:flex; align-items:center; gap:7px; font-size:11px; background:rgb(var(--c-slate-800)); border-radius:7px; padding:6px 8px; }
   .ims-nav-wpbadge { width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center;
     font-size:10px; font-weight:800; color:#fff; flex-shrink:0; }
-  .ims-nav-wprow span.lbl { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#cbd5e1; }
-  .ims-nav-wprow button { background:none; border:none; color:#64748b; cursor:pointer; font-size:13px; padding:0 2px; }
+  .ims-nav-wprow span.lbl { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:rgb(var(--c-slate-300)); }
+  .ims-nav-wprow button { background:none; border:none; color:rgb(var(--c-slate-500)); cursor:pointer; font-size:13px; padding:0 2px; }
   .ims-nav-wprow button:hover { color:#ef4444; }
   .ims-nav-btns { display:flex; gap:6px; }
   .ims-nav-btn { flex:1; border:none; border-radius:7px; font-size:11px; font-weight:700; padding:7px 0; cursor:pointer; transition:filter .15s; }
@@ -64,14 +64,14 @@ const PANEL_CSS = `
   .ims-nav-stats { background:#062032; border:1px solid #164e63; border-radius:7px; padding:8px 10px; font-size:11px; color:#a5f3fc; }
   .ims-nav-stats b { font-size:14px; color:#fff; }
   .ims-nav-leg { color:#67e8f9; font-size:10px; }
-  .ims-nav-hint { font-size:10px; color:#64748b; line-height:1.4; }
+  .ims-nav-hint { font-size:10px; color:rgb(var(--c-slate-500)); line-height:1.4; }
   .ims-nav-spin { color:#38bdf8; font-size:11px; }
 
   /* travel mode selector */
-  .ims-nav-modes { display:flex; gap:4px; background:#1e293b; border-radius:8px; padding:3px; }
+  .ims-nav-modes { display:flex; gap:4px; background:rgb(var(--c-slate-800)); border-radius:8px; padding:3px; }
   .ims-nav-mode { flex:1; display:flex; flex-direction:column; align-items:center; gap:1px; background:none;
-    border:none; border-radius:6px; color:#64748b; cursor:pointer; padding:5px 2px; font-family:inherit; transition:all .15s; }
-  .ims-nav-mode:hover { background:#334155; color:#cbd5e1; }
+    border:none; border-radius:6px; color:rgb(var(--c-slate-500)); cursor:pointer; padding:5px 2px; font-family:inherit; transition:all .15s; }
+  .ims-nav-mode:hover { background:rgb(var(--c-slate-700)); color:rgb(var(--c-slate-300)); }
   .ims-nav-mode.on { background:#0ea5e9; color:#fff; }
   .ims-nav-mode .ico { font-size:14px; line-height:1; }
   .ims-nav-mode .eta { font-size:9px; font-weight:800; letter-spacing:.2px; }
@@ -84,9 +84,9 @@ const PANEL_CSS = `
     font-size:10px; font-weight:700; color:#7dd3fc; cursor:pointer; user-select:none; letter-spacing:.3px; }
   .ims-nav-steps-head b { flex:1; }
   .ims-nav-steps-list { max-height:180px; overflow-y:auto; background:#041824; }
-  .ims-nav-step { display:flex; gap:7px; padding:5px 9px; font-size:10px; color:#cbd5e1; border-top:1px solid #0b2a3a; line-height:1.35; }
+  .ims-nav-step { display:flex; gap:7px; padding:5px 9px; font-size:10px; color:rgb(var(--c-slate-300)); border-top:1px solid #0b2a3a; line-height:1.35; }
   .ims-nav-step .n { color:#0ea5e9; font-weight:800; min-width:14px; }
-  .ims-nav-step .d { color:#64748b; margin-left:auto; white-space:nowrap; }
+  .ims-nav-step .d { color:rgb(var(--c-slate-500)); margin-left:auto; white-space:nowrap; }
   @media (max-width: 640px) { .ims-nav-panel { width:230px; } .ims-nav-body { max-height:38vh; } }
 `
 

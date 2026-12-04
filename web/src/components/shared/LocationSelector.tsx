@@ -81,11 +81,11 @@ const DEFAULTS: Required<LocationSelectorClassNames> = {
   wrapper: 'space-y-3',
   grid: 'grid grid-cols-1 sm:grid-cols-3 gap-3',
   field: '',
-  label: 'block text-[11px] font-medium text-slate-400 mb-1 uppercase tracking-wide',
+  label: 'block text-[13px] font-medium text-slate-400 mb-1 uppercase tracking-wide',
   select: 'w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white ' +
           'focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500/20',
-  error: 'mt-1 text-[11px] text-red-400',
-  hint: 'text-[11px] text-slate-500',
+  error: 'mt-1 text-[13px] text-red-400',
+  hint: 'text-[13px] text-slate-500',
 }
 
 // A disabled dropdown must not rely on colour alone to read as unavailable, so
@@ -152,7 +152,7 @@ export default function LocationSelector({
   if (loadError) {
     return (
       <div className={cn.wrapper}>
-        <p className="text-[11px] text-red-400">
+        <p className="text-[13px] text-red-400">
           Could not load the location list. Refresh the page to try again.
         </p>
       </div>

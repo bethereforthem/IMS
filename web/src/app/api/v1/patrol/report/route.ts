@@ -290,10 +290,10 @@ export const POST = withAuth(async (req: NextRequest, { user }: { user: AuthPayl
       severity: 'HIGH',
       source_tag: 'OFFICER_REPORT',
       title: matchedExisting
-        ? 'VILLAGE INTEL — Report on KNOWN IMS Subject'
+        ? 'VILLAGE INTEL — Report on KNOWN Sentinel Subject'
         : 'VILLAGE INTEL — Community Insecurity Report',
       message: `Village leader reports: ${typeLabel}. Person: ${fullName || 'Unknown'}.${
-        matchedExisting ? ' Subject already has records in the IMS registry.' : ''
+        matchedExisting ? ' Subject already has records in the Sentinel registry.' : ''
       }${location_description ? ` Location: ${location_description}.` : ''} ${String(description).slice(0, 120)}`,
       target_institutions: null,
       is_read: false,

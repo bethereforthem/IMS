@@ -1,12 +1,15 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
-import { api } from '@/lib/api'
+import { api, desertionsApi, transitApi } from '@/lib/api'
 import { format, formatDistanceToNow } from 'date-fns'
 import clsx from 'clsx'
 import {
   User, X, AlertTriangle, Loader2, Shield, FileText, Lock,
-  Briefcase, Building2, Fingerprint, Megaphone, MapPin,
+  Briefcase, Building2, Fingerprint, Megaphone, MapPin, UserX, Route,
 } from 'lucide-react'
+import type { ServiceDesertion, TransitRecord } from '@/types'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { SUSPECT_STATUS, THREAT_LEVEL, CASE_STATUS, useGlossary } from '@/lib/glossary'
 
 interface LinkedCase {
   id: string
@@ -63,6 +66,46 @@ interface CommunityProfile {
   alternative_contact?: string
 }
 
+/**
+ * The 1:1 civil profile from `person_profiles` — the national register's own
+ * record of the person, as distinct from what a village leader reported about
+ * them (`CommunityProfile` above). Addresses arrive as the five administrative
+ * levels rather than one string, because that is how Rwandan addresses are held
+ * and validated everywhere else in this system.
+ */
+interface RegistryProfile {
+  party_status?: string | null
+  father_name?: string | null
+  mother_name?: string | null
+  spouse_name?: string | null
+  birth_country?: string | null; birth_province?: string | null; birth_district?: string | null
+  birth_sector?: string | null; birth_cell?: string | null; birth_village?: string | null
+  residence_country?: string | null; residence_province?: string | null; residence_district?: string | null
+  residence_sector?: string | null; residence_cell?: string | null; residence_village?: string | null
+  domicile_country?: string | null; domicile_province?: string | null; domicile_district?: string | null
+  domicile_sector?: string | null; domicile_cell?: string | null; domicile_village?: string | null
+  telephone?: string | null
+  email?: string | null
+  alternative_contact?: string | null
+  marital_status?: string | null
+  profession?: string | null
+  education_level?: string | null
+  number_of_children?: string | null
+  properties?: string | null
+  health_status?: string | null
+  /** SOURCE = an officer entered it about a real person; TEST_DATA = generated. */
+  data_source?: string | null
+}
+
+interface PersonMediaRow {
+  id: string
+  media_type?: string
+  storage_bucket?: string
+  storage_path?: string
+  signed_url?: string | null
+  is_primary?: boolean
+}
+
 interface CommunityReport {
   id: string
   insecurity_type?: string | null
@@ -87,6 +130,9 @@ interface SuspectDetail {
   date_of_birth?: string
   gender?: string
   nationality?: string
+  /** Masked for display, e.g. "1193 8*** **** *467". The full number is never stored. */
+  national_id_masked?: string
+  passport_number?: string
   height_cm?: number
   weight_kg?: number
   eye_color?: string
@@ -135,7 +181,7 @@ function Field({ label, value }: { label: string; value?: string | number | null
   if (value === null || value === undefined || value === '') return null
   return (
     <div className="bg-slate-800/60 rounded-lg p-3">
-      <p className="text-[10px] text-slate-500 uppercase tracking-wider">{label}</p>
+      <p className="text-[12px] text-slate-500 uppercase tracking-wider">{label}</p>
       <p className="text-xs text-slate-200 mt-0.5">{String(value)}</p>
     </div>
   )
@@ -148,6 +194,7 @@ export function SuspectDetailModal({
   onClose: () => void
   onOpenCase?: (caseId: string) => void
 }) {
+  const describe = useGlossary()
   const [detail, setDetail] = useState<SuspectDetail | null>(null)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error' | 'justify' | 'clearance'>('loading')
   const [denyMessage, setDenyMessage] = useState('')
@@ -173,9 +220,69 @@ export function SuspectDetailModal({
 
   useEffect(() => { load() }, [load])
 
+  // Service record, fetched separately so GET /suspects/{id} keeps the response
+  // shape every existing caller already reads. Scoped server-side exactly like
+  // the register: out-of-clearance and out-of-institution records are simply
+  // absent, and a 403 here (the role holds no desertion:read at all) leaves the
+  // section hidden rather than showing an error on an unrelated profile.
+  const [desertions, setDesertions] = useState<ServiceDesertion[]>([])
+  useEffect(() => {
+    let cancelled = false
+    desertionsApi.forSuspect(suspectId)
+      .then(r => { if (!cancelled) setDesertions(r.data ?? []) })
+      .catch(() => { if (!cancelled) setDesertions([]) })
+    return () => { cancelled = true }
+  }, [suspectId])
+
+  // Movement timeline — the "when they are going" half of the register. Same
+  // pattern and same reasoning as the service record above.
+  const [transits, setTransits] = useState<TransitRecord[]>([])
+  useEffect(() => {
+    let cancelled = false
+    transitApi.forSuspect(suspectId)
+      .then(r => { if (!cancelled) setTransits(r.data ?? []) })
+      .catch(() => { if (!cancelled) setTransits([]) })
+    return () => { cancelled = true }
+  }, [suspectId])
+
+  // Civil profile and photograph. Same pattern and same reasoning as the two
+  // sections above: separate endpoints, and a 403 (the role holds no
+  // person_media:read at all) hides the section rather than erroring the file.
+  const [profile, setProfile] = useState<RegistryProfile | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    api.get(`/suspects/${suspectId}/profile`)
+      .then(r => { if (!cancelled) setProfile(r.data ?? null) })
+      .catch(() => { if (!cancelled) setProfile(null) })
+    return () => { cancelled = true }
+  }, [suspectId])
+
+  const [photo, setPhoto] = useState<string | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    api.get(`/suspects/${suspectId}/media`)
+      .then(r => {
+        if (cancelled) return
+        const rows: PersonMediaRow[] = r.data ?? []
+        const face = rows.find(m => m.is_primary && m.media_type === 'FACE') ?? rows.find(m => m.is_primary)
+        if (!face) return setPhoto(null)
+        // Objects in the private Supabase bucket arrive with a short-lived signed
+        // URL. Locally-served files (bucket 'public-local') have none — their
+        // storage_path is already a path under /public and is used directly.
+        setPhoto(face.signed_url ?? face.storage_path ?? null)
+      })
+      .catch(() => { if (!cancelled) setPhoto(null) })
+    return () => { cancelled = true }
+  }, [suspectId])
+
   const age = detail?.date_of_birth
     ? Math.floor((Date.now() - new Date(detail.date_of_birth).getTime()) / (365.25 * 24 * 3600 * 1000))
     : null
+
+  /** Village → Cell → Sector → District → Province, the way an address is read aloud. */
+  const addressOf = (p: RegistryProfile, k: 'birth' | 'residence' | 'domicile') =>
+    [p[`${k}_village`], p[`${k}_cell`], p[`${k}_sector`], p[`${k}_district`], p[`${k}_province`], p[`${k}_country`]]
+      .filter(Boolean).join(', ') || null
 
   const activeWarrants = (detail?.warrants ?? []).filter(w => w.active)
 
@@ -195,7 +302,7 @@ export function SuspectDetailModal({
               {detail ? (detail.ims_reference ?? 'Suspect Profile') : 'Suspect Profile'}
             </span>
             {detail?.clearance_level && (
-              <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', CLASSIFICATION_BADGE[detail.clearance_level] ?? 'text-slate-400 bg-slate-800')}>
+              <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', CLASSIFICATION_BADGE[detail.clearance_level] ?? 'text-slate-400 bg-slate-800')}>
                 {detail.clearance_level.replace('_', ' ')}
               </span>
             )}
@@ -227,7 +334,7 @@ export function SuspectDetailModal({
               <p className="text-xs text-slate-500 text-center max-w-sm">
                 {denyMessage || 'Your clearance level is not sufficient to view this record.'}
               </p>
-              <p className="text-[10px] text-slate-600">This access attempt has been recorded in the audit log.</p>
+              <p className="text-[12px] text-slate-600">This access attempt has been recorded in the audit log.</p>
             </div>
           )}
 
@@ -260,9 +367,26 @@ export function SuspectDetailModal({
             <>
               {/* Identity */}
               <div className="flex items-start gap-4">
-                <div className="h-14 w-14 rounded-full bg-violet-950 border border-violet-900/50 flex items-center justify-center shrink-0">
-                  <User className="h-6 w-6 text-violet-400" />
-                </div>
+                {/* The photograph, falling back to the placeholder mark when the
+                    person has no image or the role cannot read media. Square with
+                    a soft radius rather than a circle: this stands in for a
+                    custody photograph, and a circular crop cuts the top of the
+                    head off every portrait. */}
+                {photo ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- the path is
+                  // either a locally served file or a signed URL that expires in five
+                  // minutes; next/image would cache and then serve a dead URL.
+                  <img
+                    src={photo}
+                    alt={`Photograph of ${detail.full_name}`}
+                    className="h-20 w-20 rounded-xl object-cover border border-slate-700 bg-slate-800 shrink-0"
+                    onError={() => setPhoto(null)}
+                  />
+                ) : (
+                  <div className="h-20 w-20 rounded-xl bg-violet-950 border border-violet-900/50 flex items-center justify-center shrink-0">
+                    <User className="h-8 w-8 text-violet-400" />
+                  </div>
+                )}
                 <div className="flex-1 min-w-0">
                   <h2 className="text-lg font-bold text-white leading-snug">{detail.full_name}</h2>
                   {!!detail.aliases?.length && (
@@ -271,28 +395,32 @@ export function SuspectDetailModal({
                     </p>
                   )}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <span className={clsx('text-[10px] font-bold uppercase px-2 py-0.5 rounded', STATUS_BADGE[detail.status] ?? 'text-slate-400 bg-slate-800')}>
-                      {detail.status.replace(/_/g, ' ')}
-                    </span>
+                    <Tooltip content={describe(SUSPECT_STATUS, detail.status)}>
+                      <span className={clsx('text-[12px] font-bold uppercase px-2 py-0.5 rounded cursor-help', STATUS_BADGE[detail.status] ?? 'text-slate-400 bg-slate-800')}>
+                        {detail.status.replace(/_/g, ' ')}
+                      </span>
+                    </Tooltip>
                     {detail.owning_institution && (
-                      <span className="flex items-center gap-1 text-[10px] font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
+                      <span className="flex items-center gap-1 text-[12px] font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded">
                         <Building2 className="h-3 w-3" />
                         {detail.owning_institution}
                       </span>
                     )}
                     {detail.interpol_notice && (
-                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-orange-950 text-orange-400 border border-orange-900/40">
+                      <span className="text-[12px] font-bold uppercase px-2 py-0.5 rounded bg-orange-950 text-orange-400 border border-orange-900/40">
                         INTERPOL {detail.interpol_notice}
                       </span>
                     )}
                     {detail.threat_level != null && (
-                      <span className="flex items-center gap-1">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                          <span key={i} className={clsx('h-1.5 w-1.5 rounded-full inline-block',
-                            i < (detail.threat_level ?? 0) ? 'bg-red-500' : 'bg-slate-700')} />
-                        ))}
-                        <span className="text-[10px] text-slate-500 ml-1">threat {detail.threat_level}/5</span>
-                      </span>
+                      <Tooltip content={describe(THREAT_LEVEL, detail.threat_level)}>
+                        <span className="flex items-center gap-1 cursor-help">
+                          {Array.from({ length: 5 }).map((_, i) => (
+                            <span key={i} className={clsx('h-1.5 w-1.5 rounded-full inline-block',
+                              i < (detail.threat_level ?? 0) ? 'bg-red-500' : 'bg-slate-700')} />
+                          ))}
+                          <span className="text-[12px] text-slate-500 ml-1">threat {detail.threat_level}/5</span>
+                        </span>
+                      </Tooltip>
                     )}
                   </div>
                 </div>
@@ -306,9 +434,61 @@ export function SuspectDetailModal({
                 <Field label="Height" value={detail.height_cm ? `${detail.height_cm} cm` : null} />
                 <Field label="Weight" value={detail.weight_kg ? `${detail.weight_kg} kg` : null} />
                 <Field label="Eye Color" value={detail.eye_color} />
+                {/* Masked by design — the full National ID is never stored in a
+                    readable form, only as a one-way hash used for matching. */}
+                <Field label="National ID" value={detail.national_id_masked} />
+                <Field label="Passport" value={detail.passport_number} />
                 <Field label="Interpol File" value={detail.interpol_file_no} />
                 <Field label="In System Since" value={detail.created_at ? formatDistanceToNow(new Date(detail.created_at), { addSuffix: true }) : null} />
               </div>
+
+              {/* Civil profile held by the national register itself. Distinct from
+                  the village-leader record below: this is the register's own view
+                  of the person, that one is what a community reported. */}
+              {profile && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <FileText className="h-3.5 w-3.5 text-violet-400" />
+                    Civil Profile — National Register
+                    {/* A generated record must say so on the screen an officer acts
+                        from, not only in the column that stores it. */}
+                    {profile.data_source && profile.data_source !== 'SOURCE' && (
+                      <span className="ml-1 rounded bg-amber-950 px-1.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-400 border border-amber-900/40">
+                        {profile.data_source === 'MIXED' ? 'Partly test data' : 'Test data'}
+                      </span>
+                    )}
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <Field label="Telephone" value={profile.telephone} />
+                    <Field label="Alt. Contact" value={profile.alternative_contact} />
+                    <Field label="Email" value={profile.email} />
+                    <Field label="Father's Name" value={profile.father_name} />
+                    <Field label="Mother's Name" value={profile.mother_name} />
+                    <Field label="Spouse" value={profile.spouse_name} />
+                    <Field label="Marital Status" value={profile.marital_status} />
+                    <Field label="Children" value={profile.number_of_children} />
+                    <Field label="Profession" value={profile.profession} />
+                    <Field label="Education" value={profile.education_level} />
+                    <Field label="Health" value={profile.health_status} />
+                    <Field label="Party Status" value={profile.party_status} />
+                    <Field label="Properties" value={profile.properties} />
+                  </div>
+                  <div className="mt-3 space-y-2">
+                    {([['Place of Birth', 'birth'], ['Residence', 'residence'], ['Domicile', 'domicile']] as const)
+                      .map(([label, key]) => {
+                        const value = addressOf(profile, key)
+                        return value ? (
+                          <div key={key} className="bg-slate-800/60 rounded-lg p-3">
+                            <p className="text-[12px] text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                              <MapPin className="h-3 w-3" />{label}
+                            </p>
+                            <p className="text-xs text-slate-200 mt-0.5">{value}</p>
+                          </div>
+                        ) : null
+                      })}
+                  </div>
+                </div>
+              )}
 
               {/* Community civil profile (village leader reporting format) */}
               {communityProfile && (
@@ -336,7 +516,7 @@ export function SuspectDetailModal({
                   </div>
                   {communityProfile.properties && (
                     <div className="mt-2 bg-slate-800/60 rounded-lg p-3">
-                      <p className="text-[10px] text-slate-500 uppercase tracking-wider">Properties</p>
+                      <p className="text-[12px] text-slate-500 uppercase tracking-wider">Properties</p>
                       <p className="text-xs text-slate-200 mt-0.5">{communityProfile.properties}</p>
                     </div>
                   )}
@@ -383,14 +563,117 @@ export function SuspectDetailModal({
                       <div key={w.id} className="flex items-center justify-between bg-amber-950/20 border border-amber-900/30 rounded-lg px-4 py-2.5">
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-200 truncate">{w.charges ?? 'Charges pending'}</p>
-                          <p className="text-[10px] text-slate-500">
+                          <p className="text-[12px] text-slate-500">
                             {w.warrant_type ?? 'ARREST'} · issued {w.issued_at ? formatDistanceToNow(new Date(w.issued_at), { addSuffix: true }) : '—'}
                           </p>
                         </div>
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0',
+                        <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0',
                           w.priority === 'CRITICAL' ? 'bg-red-950 text-red-400' : 'bg-amber-950 text-amber-400')}>
                           {w.priority ?? 'HIGH'}
                         </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Service record — an officer who deserted (mandate 2a-2e). Placed
+                  above custody history because "this person was one of ours, and
+                  left with a weapon" changes how everything below it reads. */}
+              {desertions.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <UserX className="h-3.5 w-3.5 text-red-400" />
+                    Service Record — Desertion ({desertions.length})
+                  </p>
+                  <div className="space-y-2">
+                    {desertions.map(d => (
+                      <div key={d.id}
+                        className={clsx('rounded-lg border p-3',
+                          d.status === 'DESERTED'
+                            ? 'border-red-900/60 bg-red-950/20'
+                            : 'border-slate-700/60 bg-slate-800/40')}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm text-slate-100">
+                              {d.institution}
+                              {d.service_rank ? ` · ${d.service_rank}` : ''}
+                              {d.unit ? ` · ${d.unit}` : ''}
+                            </p>
+                            <p className="text-[13px] text-slate-500 mt-0.5">
+                              Declared {d.declared_deserted_at}
+                              {typeof d.days_outstanding === 'number'
+                                ? ` · ${d.days_outstanding} days outstanding` : ''}
+                              {d.service_number ? ` · ${d.service_number}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span className="rounded px-2 py-0.5 text-[12px] font-semibold bg-slate-800 text-slate-300">
+                              {d.status}
+                            </span>
+                            {d.weapon_taken && (
+                              <span className="rounded px-2 py-0.5 text-[12px] font-semibold bg-red-950 text-red-400">
+                                ARMED
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {d.weapon_taken && d.weapon_description && (
+                          <p className="text-[13px] text-red-300/80 mt-2">
+                            Weapon outstanding: {d.weapon_description}
+                          </p>
+                        )}
+                        {d.resolution_notes && (
+                          <p className="text-[13px] text-slate-400 mt-2">{d.resolution_notes}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Movement timeline. Ordered newest-first by the server; the most
+                  recent journey is the one that answers "where is this person
+                  now, and where were they going". */}
+              {transits.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                    <Route className="h-3.5 w-3.5 text-blue-400" />
+                    Movement Timeline ({transits.length})
+                  </p>
+                  <div className="space-y-2">
+                    {transits.map(t => (
+                      <div key={t.id}
+                        className={clsx('rounded-lg border p-3',
+                          t.adverse_record_found
+                            ? 'border-red-900/60 bg-red-950/20'
+                            : 'border-slate-700/60 bg-slate-800/40')}>
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm text-slate-100">
+                              {t.origin_district ?? '?'} → {t.destination_district ?? '?'}
+                            </p>
+                            <p className="text-[13px] text-slate-500 mt-0.5">
+                              {t.departure_at
+                                ? format(new Date(t.departure_at), 'dd MMM yyyy HH:mm') : '—'}
+                              {t.mode_of_travel ? ` · ${t.mode_of_travel}` : ''}
+                              {t.vehicle_plate ? ` · ${t.vehicle_plate}` : ''}
+                            </p>
+                          </div>
+                          <div className="flex flex-col items-end gap-1 shrink-0">
+                            <span className="rounded px-2 py-0.5 text-[12px] font-semibold bg-slate-800 text-slate-300">
+                              {t.status}
+                            </span>
+                            {t.adverse_record_found && (
+                              <span className="rounded px-2 py-0.5 text-[12px] font-semibold bg-red-950 text-red-400">
+                                FLAGGED
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        {t.purpose && (
+                          <p className="text-[13px] text-slate-400 mt-2">{t.purpose}</p>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -422,23 +705,23 @@ export function SuspectDetailModal({
                                 {r.facility_name}
                                 {r.cell_block && <span className="text-slate-500 font-normal"> · {r.cell_block}</span>}
                               </p>
-                              <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0',
+                              <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0',
                                 isCurrent ? 'bg-purple-950 text-purple-400' :
                                 released ? 'bg-green-950 text-green-400' : 'bg-slate-800 text-slate-400')}>
                                 {isCurrent ? `IN CUSTODY · ${String(r.custody_status).replace('_', ' ')}` : String(r.custody_status ?? '—').replace('_', ' ')}
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-400 mt-1">
+                            <p className="text-[13px] text-slate-400 mt-1">
                               {r.intake_date ? format(new Date(r.intake_date), 'dd MMM yyyy') : '—'}
                               {' → '}
                               {released ? format(new Date(released), 'dd MMM yyyy') : 'present'}
                               {r.sentence_years != null && ` · ${r.sentence_years}-year sentence`}
                             </p>
                             {r.offense_description && (
-                              <p className="text-[11px] text-slate-500 mt-0.5">{r.offense_description}</p>
+                              <p className="text-[13px] text-slate-500 mt-0.5">{r.offense_description}</p>
                             )}
                             {r.court_name && (
-                              <p className="text-[10px] text-slate-600 mt-0.5">{r.court_name}</p>
+                              <p className="text-[12px] text-slate-600 mt-0.5">{r.court_name}</p>
                             )}
                           </div>
                         )
@@ -461,27 +744,27 @@ export function SuspectDetailModal({
                           <p className="text-xs font-semibold text-slate-200">
                             {String(r.insecurity_type ?? 'REPORT').replace(/_/g, ' ')}
                           </p>
-                          <span className="text-[10px] text-slate-500 shrink-0">
+                          <span className="text-[12px] text-slate-500 shrink-0">
                             {r.reported_at ? format(new Date(r.reported_at), 'dd MMM yyyy HH:mm') : '—'}
                           </span>
                         </div>
                         {r.description && (
-                          <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">{r.description}</p>
+                          <p className="text-[13px] text-slate-400 mt-1 leading-relaxed">{r.description}</p>
                         )}
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1.5">
                           {r.reporter && (
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[12px] text-slate-500">
                               Reported by {r.reporter.full_name} ({r.reporter.badge_number}) · Village Leader
                             </p>
                           )}
                           {r.location_description && (
-                            <p className="text-[10px] text-slate-500 flex items-center gap-1">
+                            <p className="text-[12px] text-slate-500 flex items-center gap-1">
                               <MapPin className="h-3 w-3" />
                               {r.location_description}
                             </p>
                           )}
                           {!!r.file_urls?.length && (
-                            <p className="text-[10px] text-slate-500">{r.file_urls.length} exhibit(s)</p>
+                            <p className="text-[12px] text-slate-500">{r.file_urls.length} exhibit(s)</p>
                           )}
                         </div>
                       </div>
@@ -514,9 +797,10 @@ export function SuspectDetailModal({
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-semibold text-slate-200 truncate">{c.title}</p>
-                          <p className="text-[10px] text-slate-500 font-mono">{c.case_reference} · {c.lead_institution}{c.role ? ` · ${c.role}` : ''}</p>
+                          <p className="text-[12px] text-slate-500 font-mono">{c.case_reference} · {c.lead_institution}{c.role ? ` · ${c.role}` : ''}</p>
                         </div>
-                        <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0', CASE_STATUS_BADGE[c.status] ?? 'text-slate-400 bg-slate-800')}>
+                        <span title={describe(CASE_STATUS, c.status) ?? undefined}
+                              className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0', CASE_STATUS_BADGE[c.status] ?? 'text-slate-400 bg-slate-800')}>
                           {c.status.replace(/_/g, ' ')}
                         </span>
                       </button>

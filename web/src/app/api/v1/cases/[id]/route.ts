@@ -2,47 +2,8 @@ import { NextRequest } from 'next/server'
 import { withAuth, apiSuccess, apiError } from '@/lib/api-middleware'
 import { createServerSupabaseClient } from '@/lib/supabase-server'
 import { logAudit, extractAuditContext } from '@/lib/audit'
-import { hasPermission, CLEARANCE_RANK, type AuthPayload } from '@/lib/rbac'
-
-// Institutions with cross-institution case visibility. Mirrors the same list in
-// GET /api/v1/cases so the collection and the item agree on who can see what.
-const CROSS_INSTITUTION = new Set(['NISS', 'RNP'])
-
-/**
- * Whether `user` may touch this case at all.
- *
- * `GET /api/v1/cases` caps the listing at the caller's clearance and scopes it
- * to their own institution, but none of the by-id handlers did either — so a
- * CONFIDENTIAL RIB analyst could read a TOP_SECRET NISS case (and its full
- * suspect roster) by guessing or replaying its id, and anyone holding
- * `cases:write` could edit, reclassify or archive it. Filtering a list without
- * filtering the record it links to leaves the record wide open.
- *
- * Returns an error message to refuse with, or null to allow.
- */
-function caseAccessDenial(
-  user: AuthPayload,
-  record: { clearance_level?: string | null; lead_institution?: string | null },
-): string | null {
-  const userRank = CLEARANCE_RANK[user.clearance] ?? 0
-  const recordRank = CLEARANCE_RANK[record.clearance_level ?? 'UNCLASSIFIED'] ?? 0
-
-  // `suspects:classify` is the system's existing "may reach above own
-  // clearance" grant, held only by NISS_DIRECTOR.
-  if (recordRank > userRank && !hasPermission(user.role, 'suspects:classify')) {
-    return `Insufficient clearance — this case is classified ${record.clearance_level} and your clearance is ${user.clearance}`
-  }
-
-  if (
-    !CROSS_INSTITUTION.has(user.institution) &&
-    record.lead_institution &&
-    record.lead_institution !== user.institution
-  ) {
-    return 'This case belongs to another institution'
-  }
-
-  return null
-}
+import { hasPermission, CLEARANCE_RANK } from '@/lib/rbac'
+import { caseAccessDenial, CROSS_INSTITUTION } from '@/lib/case-access'
 
 // ---------------------------------------------------------------------------
 // GET /api/v1/cases/[id]

@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { adminPortalApi, type AdminSession, type SecurityIncident } from '@/lib/api'
-import { Users, ShieldAlert, Globe, Monitor, Activity, TrendingUp, AlertTriangle, VolumeX, Volume2 } from 'lucide-react'
+import { ShieldAlert, Globe, Monitor, AlertTriangle, VolumeX, Volume2 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
+import { EstateStatistics } from '@/components/dashboards/EstateStatistics'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 // ── Alarm audio (Web Audio API) ───────────────────────────────────────────────
 
@@ -53,9 +55,6 @@ export default function AdminOverviewPage() {
   // Whether the last IDS poll actually succeeded — the footer used to claim
   // "IDS: ACTIVE" in green even when this endpoint was failing.
   const [idsReachable, setIdsReachable] = useState<boolean | null>(null)
-  const [analytics, setAnalytics] = useState<{
-    summary: { total_active_users: number; total_logins_24h: number; failed_logins_24h: number; unresolved_incidents: number }
-  } | null>(null)
   const [health, setHealth] = useState<{ status: string; db_latency_ms: number; db_healthy: boolean } | null>(null)
   const [loading,   setLoading]   = useState(true)
   const [muted,     setMuted]     = useState(false)
@@ -94,9 +93,8 @@ export default function AdminOverviewPage() {
     Promise.allSettled([
       adminPortalApi.getSessions({ limit: 20 }),
       adminPortalApi.getIncidents(false, 20),
-      adminPortalApi.getAnalytics(),
       adminPortalApi.getHealth(),
-    ]).then(([s, i, a, h]) => {
+    ]).then(([s, i, h]) => {
       if (s.status === 'fulfilled') {
         setSessions(s.value.data?.sessions ?? [])
         setSessionTotal(s.value.data?.count ?? s.value.data?.sessions?.length ?? 0)
@@ -109,7 +107,6 @@ export default function AdminOverviewPage() {
         console.error('[admin overview] IDS incidents unavailable', i.reason)
         setIdsReachable(false)
       }
-      if (a.status === 'fulfilled') setAnalytics(a.value.data ?? null)
       if (h.status === 'fulfilled') {
         const d = h.value.data
         setHealth(d ? { status: d.status, db_latency_ms: d.db_latency_ms, db_healthy: d.db_healthy } : null)
@@ -125,18 +122,9 @@ export default function AdminOverviewPage() {
     return () => clearInterval(t)
   }, [load])
 
-  const summary = analytics?.summary
-
-  const cards = [
-    { label: 'Active Users',        value: summary?.total_active_users ?? '—', icon: Users,       color: '#3b82f6' },
-    { label: 'Logins (24h)',         value: summary?.total_logins_24h ?? '—',   icon: Activity,    color: '#22c55e' },
-    { label: 'Failed Logins (24h)', value: summary?.failed_logins_24h ?? '—',  icon: TrendingUp,  color: '#f97316' },
-    { label: 'Open IDS Incidents',  value: summary?.unresolved_incidents ?? '—', icon: ShieldAlert, color: '#ef4444' },
-  ]
-
   if (loading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: '#64748b' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '60vh', color: 'rgb(var(--c-slate-500))' }}>
         Loading admin overview…
       </div>
     )
@@ -174,8 +162,8 @@ export default function AdminOverviewPage() {
                 ? `⚠ ${criticalCount} CRITICAL SECURITY INCIDENT${criticalCount > 1 ? 'S' : ''} DETECTED`
                 : `⚠ ${highCount} HIGH SEVERITY INCIDENT${highCount > 1 ? 'S' : ''} DETECTED`}
             </div>
-            <div style={{ fontSize: '12px', color: '#94a3b8' }}>
-              Immediate review required. Navigate to <strong style={{ color: '#f1f5f9' }}>Security / IDS</strong> to investigate and resolve.
+            <div style={{ fontSize: '14px', color: 'rgb(var(--c-slate-400))' }}>
+              Immediate review required. Navigate to <strong style={{ color: 'rgb(var(--c-slate-100))' }}>Security / IDS</strong> to investigate and resolve.
             </div>
           </div>
           <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
@@ -185,8 +173,8 @@ export default function AdminOverviewPage() {
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                 width: 32, height: 32,
-                background: '#1e293b', color: '#94a3b8',
-                border: '1px solid #334155', borderRadius: '6px', cursor: 'pointer',
+                background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-400))',
+                border: '1px solid rgb(var(--c-slate-700))', borderRadius: '6px', cursor: 'pointer',
               }}
             >
               {muted ? <VolumeX style={{ width: 14, height: 14 }} /> : <Volume2 style={{ width: 14, height: 14 }} />}
@@ -194,9 +182,9 @@ export default function AdminOverviewPage() {
             <button
               onClick={() => setAlarmDismissed(true)}
               style={{
-                padding: '6px 12px', fontSize: '11px', fontWeight: 700,
-                background: '#1e293b', color: '#64748b',
-                border: '1px solid #334155', borderRadius: '6px', cursor: 'pointer',
+                padding: '6px 12px', fontSize: '13px', fontWeight: 700,
+                background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-500))',
+                border: '1px solid rgb(var(--c-slate-700))', borderRadius: '6px', cursor: 'pointer',
               }}
             >
               Dismiss
@@ -205,77 +193,73 @@ export default function AdminOverviewPage() {
         </div>
       )}
 
-      {/* ── Page title ─────────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontSize: '22px', fontWeight: 800, color: '#f1f5f9', marginBottom: '4px' }}>
-          System Administration
-        </h1>
-        <p style={{ fontSize: '13px', color: '#64748b' }}>
-          Real-time overview · Rwanda Intelligence Management System
-        </p>
-      </div>
+      {/* ── The statistical picture ───────────────────────────────────────────
+          Accounts, cases, institutions, every register, and 30 days of usage
+          with a fitted trend — all live counts from the database. This replaced
+          four hardcoded metric cards that showed sign-in counts and nothing
+          about what the estate actually holds. */}
+      <EstateStatistics />
 
-      {/* ── Metric cards ────────────────────────────────────────────────────────── */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px', marginBottom: '28px' }}>
-        {cards.map(c => (
-          <div key={c.label} style={{
-            background: '#0f172a', border: `1px solid ${c.color}33`,
-            borderRadius: '10px', padding: '16px 20px',
-            boxShadow: `0 0 16px ${c.color}18`,
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-              <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{c.label}</span>
-              <c.icon style={{ width: 18, height: 18, color: c.color }} />
-            </div>
-            <div style={{ fontSize: '32px', fontWeight: 900, color: c.color, lineHeight: 1 }}>{c.value}</div>
-          </div>
-        ))}
-      </div>
+      {/* ── Live security, below the statistics ──────────────────────────────
+          Sessions and intrusion incidents are a different question from "how big
+          is the estate": they are about right now, and they keep their own
+          refresh loop. They sit under the statistics rather than above them
+          because an administrator opening this page is usually asking the wider
+          question first — the alarm banner at the top already interrupts when
+          they are not. */}
+      <h2 style={{ fontSize: '13px', fontWeight: 800, letterSpacing: '0.5px', textTransform: 'uppercase', color: 'rgb(var(--c-slate-400))', margin: '28px 0 12px' }}>
+        Live security
+      </h2>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
 
         {/* ── Active sessions ─────────────────────────────────────────────────── */}
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', overflow: 'hidden' }}>
+        <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '10px', padding: '16px', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <Monitor style={{ width: 16, height: 16, color: '#3b82f6' }} />
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#e2e8f0' }}>Active Sessions</span>
-            <span style={{ marginLeft: 'auto', background: '#1e3a5f', color: '#93c5fd', fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '12px' }}>
+            <span style={{ fontSize: '15px', fontWeight: 700, color: 'rgb(var(--c-slate-200))' }}>Active Sessions</span>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Who is signed in right now, and from where. A session outside Rwanda or behind a VPN is highlighted — it is a reason to check, not a finding on its own."
+            />
+            <span style={{ marginLeft: 'auto', background: 'rgb(var(--c-slate-800))', color: '#93c5fd', fontSize: '12px', fontWeight: 700, padding: '2px 7px', borderRadius: '12px' }}>
               {sessionTotal}
             </span>
             {sessionTotal > sessions.length && (
-              <span style={{ fontSize: '10px', color: '#64748b' }}>
+              <span style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
                 showing {sessions.length}
               </span>
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '320px', overflowY: 'auto' }}>
             {sessions.length === 0 && (
-              <p style={{ color: '#64748b', fontSize: '12px', textAlign: 'center', padding: '20px 0' }}>No active sessions</p>
+              <p style={{ color: 'rgb(var(--c-slate-500))', fontSize: '14px', textAlign: 'center', padding: '20px 0' }}>No active sessions</p>
             )}
             {sessions.map(s => (
               <div key={s.id} style={{
                 display: 'flex', alignItems: 'center', gap: '10px',
-                padding: '8px 10px', background: '#1e293b', borderRadius: '6px',
+                padding: '8px 10px', background: 'rgb(var(--c-slate-800))', borderRadius: '6px',
               }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#f1f5f9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  <div style={{ fontSize: '14px', fontWeight: 600, color: 'rgb(var(--c-slate-100))', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {s.full_name ?? 'Unknown'}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#64748b' }}>
+                  <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
                     {s.badge_number} · {s.institution} · {s.role}
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px', justifyContent: 'flex-end' }}>
-                    {s.is_vpn   && <span style={{ background: '#854d0e', color: '#fde68a', fontSize: '8px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>VPN</span>}
-                    {s.is_proxy && <span style={{ background: '#7f1d1d', color: '#fca5a5', fontSize: '8px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>PROXY</span>}
+                    {s.is_vpn   && <span style={{ background: '#854d0e', color: '#fde68a', fontSize: '10px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>VPN</span>}
+                    {s.is_proxy && <span style={{ background: '#7f1d1d', color: '#fca5a5', fontSize: '10px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>PROXY</span>}
                     {(s.country_code && s.country_code !== 'RW') && (
-                      <span style={{ background: '#4c1d95', color: '#ddd6fe', fontSize: '8px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>
+                      <span style={{ background: '#4c1d95', color: '#ddd6fe', fontSize: '10px', fontWeight: 900, padding: '1px 4px', borderRadius: '2px' }}>
                         {s.country_code}
                       </span>
                     )}
                   </div>
-                  <div style={{ fontSize: '9px', color: '#475569', marginTop: '2px' }}>{s.current_page ?? '/'}</div>
+                  <div style={{ fontSize: '11px', color: 'rgb(var(--c-slate-600))', marginTop: '2px' }}>{s.current_page ?? '/'}</div>
                 </div>
               </div>
             ))}
@@ -283,41 +267,46 @@ export default function AdminOverviewPage() {
         </div>
 
         {/* ── Recent IDS incidents ─────────────────────────────────────────────── */}
-        <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '10px', padding: '16px', overflow: 'hidden' }}>
+        <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '10px', padding: '16px', overflow: 'hidden' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px' }}>
             <ShieldAlert style={{ width: 16, height: 16, color: '#ef4444' }} />
-            <span style={{ fontSize: '13px', fontWeight: 700, color: '#e2e8f0' }}>Recent IDS Incidents</span>
-            <span style={{ marginLeft: 'auto', background: '#450a0a', color: '#fca5a5', fontSize: '10px', fontWeight: 700, padding: '2px 7px', borderRadius: '12px' }}>
+            <span style={{ fontSize: '15px', fontWeight: 700, color: 'rgb(var(--c-slate-200))' }}>Recent IDS Incidents</span>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Things the intrusion detection system noticed about how the platform was being used. Each one needs a person to decide what it was — they do not resolve themselves."
+            />
+            <span style={{ marginLeft: 'auto', background: '#450a0a', color: '#fca5a5', fontSize: '12px', fontWeight: 700, padding: '2px 7px', borderRadius: '12px' }}>
               {incidentTotal}
             </span>
             {incidentTotal > incidents.length && (
-              <span style={{ fontSize: '10px', color: '#64748b' }}>
+              <span style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))' }}>
                 showing {incidents.length}
               </span>
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '320px', overflowY: 'auto' }}>
             {incidents.length === 0 && (
-              <p style={{ color: '#64748b', fontSize: '12px', textAlign: 'center', padding: '20px 0' }}>No open incidents</p>
+              <p style={{ color: 'rgb(var(--c-slate-500))', fontSize: '14px', textAlign: 'center', padding: '20px 0' }}>No open incidents</p>
             )}
             {incidents.map(i => (
               <div key={i.id} style={{
-                padding: '8px 10px', background: '#1e293b', borderRadius: '6px',
-                borderLeft: `3px solid ${SEVERITY_COLOR[i.severity] ?? '#64748b'}`,
+                padding: '8px 10px', background: 'rgb(var(--c-slate-800))', borderRadius: '6px',
+                borderLeft: `3px solid ${SEVERITY_COLOR[i.severity] ?? 'rgb(var(--c-slate-500))'}`,
               }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
                   <span style={{
-                    background: SEVERITY_COLOR[i.severity] ?? '#64748b',
-                    color: '#fff', fontSize: '9px', fontWeight: 900,
+                    background: SEVERITY_COLOR[i.severity] ?? 'rgb(var(--c-slate-500))',
+                    color: '#fff', fontSize: '11px', fontWeight: 900,
                     padding: '1px 5px', borderRadius: '3px',
                   }}>
                     {i.severity}
                   </span>
-                  <span style={{ color: '#f1f5f9', fontSize: '11px', fontWeight: 700 }}>
+                  <span style={{ color: 'rgb(var(--c-slate-100))', fontSize: '13px', fontWeight: 700 }}>
                     {TYPE_SHORT[i.incident_type] ?? i.incident_type}
                   </span>
                 </div>
-                <div style={{ fontSize: '10px', color: '#94a3b8' }}>
+                <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-400))' }}>
                   {i.badge_number} · {i.institution}
                   {i.country_name ? ` · ${i.country_name}` : ''}
                   {' · '}{formatDistanceToNow(new Date(i.created_at), { addSuffix: true })}
@@ -331,12 +320,12 @@ export default function AdminOverviewPage() {
       {/* ── Live system status footer ────────────────────────────────────────── */}
       <div style={{
         marginTop: '24px', padding: '12px 16px',
-        background: '#0f172a', border: '1px solid #1e293b',
+        background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))',
         borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '20px',
       }}>
         <Globe style={{ width: 16, height: 16, color: health?.db_healthy ? '#22c55e' : '#ef4444', flexShrink: 0 }} />
         <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', flex: 1 }}>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>
+          <span style={{ fontSize: '13px', color: 'rgb(var(--c-slate-500))' }}>
             System status:{' '}
             <span style={{
               color: health?.status === 'OPERATIONAL' ? '#22c55e'
@@ -348,13 +337,13 @@ export default function AdminOverviewPage() {
               {health?.status ?? 'CHECKING…'}
             </span>
           </span>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>
+          <span style={{ fontSize: '13px', color: 'rgb(var(--c-slate-500))' }}>
             DB:{' '}
             <span style={{ color: health?.db_healthy ? '#22c55e' : '#ef4444', fontWeight: 700 }}>
               {health == null ? '…' : health.db_healthy ? `OK · ${health.db_latency_ms}ms` : 'UNREACHABLE'}
             </span>
           </span>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>
+          <span style={{ fontSize: '13px', color: 'rgb(var(--c-slate-500))' }}>
             IDS:{' '}
             <span style={{
               color: idsReachable === null ? '#f59e0b' : idsReachable ? '#22c55e' : '#ef4444',
@@ -363,7 +352,7 @@ export default function AdminOverviewPage() {
               {idsReachable === null ? 'CHECKING…' : idsReachable ? 'ACTIVE' : 'UNREACHABLE'}
             </span>
           </span>
-          <span style={{ fontSize: '11px', color: '#64748b' }}>Auto-refresh every 30s</span>
+          <span style={{ fontSize: '13px', color: 'rgb(var(--c-slate-500))' }}>Auto-refresh every 30s</span>
         </div>
       </div>
     </div>

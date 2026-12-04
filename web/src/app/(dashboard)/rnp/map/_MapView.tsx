@@ -3,18 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { formatDistanceToNow, format } from 'date-fns'
-import type { CameraNode, IntelligenceEvent } from '@/types'
+import type { IntelligenceEvent } from '@/types'
 import { alarmManager, type MapSoundType } from '@/lib/mapSounds'
 import { alertSignalIconHtml, alertSignalPopupHtml, alertEventSoundType, alertEventSeverity } from '@/lib/mapAlertUtils'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
-import { cameraStatus } from '@/lib/camera-status'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
 
 /**
  * Escape a value before it goes into a Leaflet popup.
  *
  * `bindPopup` takes a raw HTML string, and these templates interpolate operator-
- * supplied fields — camera node identifiers, location descriptions, suspect
+ * supplied fields — location descriptions, suspect
  * names — directly into it. Anything containing markup was being parsed as
  * markup and executed.
  */
@@ -43,26 +42,21 @@ const STATUS_LABEL: Record<string, string> = {
 type LayerGroup = { clearLayers: () => void; addTo: (m: unknown) => unknown }
 
 interface Props {
-  cameraNodes: CameraNode[]
   intelEvents: IntelligenceEvent[]
   villageEvents?: IntelligenceEvent[]
   alertEvents?: IntelligenceEvent[]
-  showCameras?: boolean
   showEvents?: boolean
 }
 
 export default function MapView({
-  cameraNodes,
   intelEvents,
   villageEvents = [],
   alertEvents = [],
-  showCameras = true,
   showEvents = true,
 }: Props) {
   const mapRef          = useRef<unknown>(null)
   const divRef          = useRef<HTMLDivElement>(null)
   const containerRef    = useRef<HTMLDivElement>(null)
-  const cameraLayerRef  = useRef<LayerGroup | null>(null)
   const eventLayerRef   = useRef<LayerGroup | null>(null)
   const villageLayerRef = useRef<LayerGroup | null>(null)
   const alertLayerRef   = useRef<LayerGroup | null>(null)
@@ -72,8 +66,6 @@ export default function MapView({
   const registeredRef = useRef<Set<string>>(new Set())
   const evSeenRef     = useRef<Set<string>>(new Set())
   const evFirstRef    = useRef(true)
-  const camOffRef     = useRef<Set<string>>(new Set())
-  const camFirstRef   = useRef(true)
   const alertSeenRef  = useRef<Set<string>>(new Set())
   const alertFirstRef = useRef(true)
 
@@ -102,22 +94,6 @@ export default function MapView({
     })
   }, [intelEvents])
 
-  // ── Camera offline alarms ──────────────────────────────────────────────────
-  useEffect(() => {
-    // Keyed on real liveness, not the `is_active` enable flag. Watching that
-    // flag meant a node that silently stopped transmitting never raised the
-    // offline alarm — only one an administrator had explicitly disabled did.
-    const isDown = (c: CameraNode) => !cameraStatus(c).live
-    if (camFirstRef.current) { camFirstRef.current = false; cameraNodes.filter(isDown).forEach(c => camOffRef.current.add(c.id)); return }
-    const current = new Set(cameraNodes.filter(isDown).map(c => c.id))
-    for (const id of current) {
-      if (!camOffRef.current.has(id)) { alarmManager.register(`cam-${id}`, 'offline'); registeredRef.current.add(`cam-${id}`) }
-    }
-    for (const id of camOffRef.current) {
-      if (!current.has(id)) { alarmManager.drop(`cam-${id}`); registeredRef.current.delete(`cam-${id}`) }
-    }
-    camOffRef.current = current
-  }, [cameraNodes])
 
   // ── Alert event alarms ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -163,14 +139,14 @@ export default function MapView({
           @keyframes ims-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.35);opacity:.65} }
           @keyframes ims-village-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.5);opacity:.5} }
           @keyframes ims-alert-pulse { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.4);opacity:.75} }
-          .leaflet-control-layers { background:#1e293b !important; border:1px solid #334155 !important; border-radius:8px !important; color:#e2e8f0 !important; font-family:'Courier New',monospace !important; font-size:11px !important; box-shadow:0 4px 20px rgba(0,0,0,.6) !important; }
-          .leaflet-control-layers-toggle { background-color:#1e293b !important; border:1px solid #334155 !important; width:36px !important; height:36px !important; }
+          .leaflet-control-layers { background:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; border-radius:8px !important; color:rgb(var(--c-slate-200)) !important; font-family:'Courier New',monospace !important; font-size:11px !important; box-shadow:0 4px 20px rgba(0,0,0,.6) !important; }
+          .leaflet-control-layers-toggle { background-color:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; width:36px !important; height:36px !important; }
           .leaflet-control-layers-expanded { padding:10px 14px !important; }
-          .leaflet-control-layers label { color:#cbd5e1 !important; margin-bottom:4px !important; display:flex !important; align-items:center !important; gap:6px !important; }
-          .leaflet-control-layers-separator { border-top:1px solid #334155 !important; margin:6px 0 !important; }
+          .leaflet-control-layers label { color:rgb(var(--c-slate-300)) !important; margin-bottom:4px !important; display:flex !important; align-items:center !important; gap:6px !important; }
+          .leaflet-control-layers-separator { border-top:1px solid rgb(var(--c-slate-700)) !important; margin:6px 0 !important; }
           .leaflet-control-layers-base label span, .leaflet-control-layers-overlays label span { margin-left:4px; }
-          .leaflet-control-zoom a { background:#1e293b !important; border:1px solid #334155 !important; color:#94a3b8 !important; }
-          .leaflet-control-zoom a:hover { background:#334155 !important; color:#fff !important; }
+          .leaflet-control-zoom a { background:rgb(var(--c-slate-800)) !important; border:1px solid rgb(var(--c-slate-700)) !important; color:rgb(var(--c-slate-400)) !important; }
+          .leaflet-control-zoom a:hover { background:rgb(var(--c-slate-700)) !important; color:#fff !important; }
           .leaflet-popup-content-wrapper { border-radius:4px !important; box-shadow:0 4px 20px rgba(0,0,0,.5) !important; }
           .leaflet-popup-tip-container { display:none; }
         `
@@ -184,18 +160,15 @@ export default function MapView({
       const { layers: baseLayers, initialLayer } = createBaseLayers(L)
       initialLayer.addTo(map)
 
-      const cameraLayer  = L.layerGroup(); if (showCameras) cameraLayer.addTo(map)
       const eventLayer   = L.layerGroup(); if (showEvents)  eventLayer.addTo(map)
       const villageLayer = L.layerGroup().addTo(map)
       const alertLayer   = L.layerGroup().addTo(map)
 
-      cameraLayerRef.current  = cameraLayer  as unknown as LayerGroup
       eventLayerRef.current   = eventLayer   as unknown as LayerGroup
       villageLayerRef.current = villageLayer as unknown as LayerGroup
       alertLayerRef.current   = alertLayer   as unknown as LayerGroup
 
       L.control.layers(baseLayers, {
-        '📷 Camera Nodes':  cameraLayer,
         '🎯 Intel Events':  eventLayer,
         '🏘 Village Intel': villageLayer,
         '🔔 Alert Signals': alertLayer,
@@ -212,36 +185,11 @@ export default function MapView({
     return () => {
       navRef.current?.destroy(); navRef.current = null
       if (mapRef.current) { (mapRef.current as { remove: () => void }).remove(); mapRef.current = null }
-      cameraLayerRef.current = null; eventLayerRef.current = null
+      eventLayerRef.current = null
       villageLayerRef.current = null; alertLayerRef.current = null
     }
   }, []) // ← empty deps: map is never recreated
 
-  // ── Camera layer ───────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!mapReady) return
-    const layer = cameraLayerRef.current; if (!layer) return
-    import('leaflet').then((L) => {
-      layer.clearLayers()
-      cameraNodes.forEach(cam => {
-        if (cam.latitude == null || cam.longitude == null) return
-        // Heartbeat-derived, so a node that has gone quiet stops being drawn as
-        // a healthy green marker labelled ONLINE.
-        const state = cameraStatus(cam)
-        const color = state.live ? '#22c55e' : '#ef4444'
-        ;(L.circleMarker([cam.latitude, cam.longitude], { radius: 10, fillOpacity: 0.85, fillColor: color, color: '#ffffff', weight: 2 })
-          .bindPopup(`
-            <div style="min-width:160px;font-size:12px;padding:2px;font-family:system-ui">
-              <div style="font-weight:700;font-size:13px;margin-bottom:4px;font-family:'Courier New',monospace">${esc(cam.node_identifier)}</div>
-              ${cam.location_name ? `<div style="color:#64748b;margin-bottom:6px">${esc(cam.location_name)}</div>` : ''}
-              <div style="font-weight:700;color:${color}">● ${esc(state.label)}</div>
-              ${cam.last_heartbeat ? `<div style="color:#94a3b8;font-size:10px;margin-top:4px">${esc(formatDistanceToNow(new Date(cam.last_heartbeat), { addSuffix: true }))}</div>` : ''}
-              <div style="color:#94a3b8;font-family:'Courier New',monospace;font-size:10px;margin-top:2px">${cam.latitude.toFixed(4)}, ${cam.longitude!.toFixed(4)}</div>
-            </div>
-          `, { maxWidth: 240 }) as unknown as { addTo: (g: unknown) => void }).addTo(layer)
-      })
-    })
-  }, [cameraNodes, mapReady])
 
   // ── Intel event layer ──────────────────────────────────────────────────────
   useEffect(() => {
@@ -256,11 +204,11 @@ export default function MapView({
           .bindPopup(`
             <div style="min-width:180px;font-size:12px;padding:2px;font-family:system-ui">
               <div style="font-weight:700;font-size:13px;margin-bottom:4px">${esc(ev.suspect_name ?? 'Unknown Subject')}</div>
-              <div style="color:#64748b;margin-bottom:4px">${esc(ev.source_tag.replace(/_/g, ' '))}</div>
-              ${ev.location_description ? `<div style="color:#475569;margin-bottom:4px">${esc(ev.location_description)}</div>` : ''}
-              ${ev.confidence_score != null ? `<div style="color:#94a3b8;font-size:10px">Confidence: ${(ev.confidence_score * 100).toFixed(0)}%</div>` : ''}
+              <div style="color:rgb(var(--c-slate-500));margin-bottom:4px">${esc(ev.source_tag.replace(/_/g, ' '))}</div>
+              ${ev.location_description ? `<div style="color:rgb(var(--c-slate-600));margin-bottom:4px">${esc(ev.location_description)}</div>` : ''}
+              ${ev.confidence_score != null ? `<div style="color:rgb(var(--c-slate-400));font-size:10px">Confidence: ${(ev.confidence_score * 100).toFixed(0)}%</div>` : ''}
               <div style="color:${color};font-weight:700;margin-top:4px">${ev.criminal_record_found ? '⚠ RECORD FOUND' : '✓ CLEAR'}</div>
-              <div style="color:#94a3b8;font-size:10px;margin-top:4px">${format(new Date(ev.created_at), 'dd MMM yyyy HH:mm')}</div>
+              <div style="color:rgb(var(--c-slate-400));font-size:10px;margin-top:4px">${format(new Date(ev.created_at), 'dd MMM yyyy HH:mm')}</div>
             </div>
           `, { maxWidth: 260 }) as unknown as { addTo: (g: unknown) => void }).addTo(layer)
       })
@@ -285,24 +233,24 @@ export default function MapView({
         })
         ;(L.marker([ev.location_lat, ev.location_lng], { icon })
           .bindPopup(`
-            <div style="min-width:220px;font-size:12px;padding:4px;font-family:system-ui;background:#0f172a;color:#e2e8f0;border-radius:4px">
+            <div style="min-width:220px;font-size:12px;padding:4px;font-family:system-ui;background:rgb(var(--c-slate-900));color:rgb(var(--c-slate-200));border-radius:4px">
               <div style="background:#431407;border:1px solid #7c2d12;border-radius:3px;padding:4px 8px;margin-bottom:8px">
                 <span style="font-size:10px;font-weight:800;color:#fb923c;letter-spacing:1px">🏘 VILLAGE INTEL</span>
               </div>
               <div style="font-weight:700;font-size:14px;margin-bottom:2px;color:#fff">${esc(ev.suspect_name ?? 'Unknown Subject')}</div>
-              <div style="font-family:'Courier New',monospace;font-size:10px;color:#64748b;margin-bottom:8px">IMS REF: ${esc(imsRef)}</div>
+              <div style="font-family:'Courier New',monospace;font-size:10px;color:rgb(var(--c-slate-500));margin-bottom:8px">FILE REF: ${esc(imsRef)}</div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px">
-                <div style="background:#1e293b;border-radius:3px;padding:4px 6px">
-                  <div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Status</div>
+                <div style="background:rgb(var(--c-slate-800));border-radius:3px;padding:4px 6px">
+                  <div style="font-size:9px;color:rgb(var(--c-slate-500));text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Status</div>
                   <div style="font-size:11px;font-weight:700;color:#fb923c">${esc(statusLabel)}</div>
                 </div>
-                <div style="background:#1e293b;border-radius:3px;padding:4px 6px">
-                  <div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Threat Level</div>
+                <div style="background:rgb(var(--c-slate-800));border-radius:3px;padding:4px 6px">
+                  <div style="font-size:9px;color:rgb(var(--c-slate-500));text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Threat Level</div>
                   <div style="font-size:13px;font-weight:800;color:${threatColor};font-family:'Courier New',monospace">${ev.suspect_threat_level ?? '—'}/5</div>
                 </div>
               </div>
-              ${ev.location_description ? `<div style="background:#1e293b;border-radius:3px;padding:4px 6px;margin-bottom:6px"><div style="font-size:9px;color:#64748b;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Location</div><div style="font-size:11px;color:#cbd5e1">${esc(ev.location_description)}</div><div style="font-size:9px;color:#475569;font-family:'Courier New',monospace;margin-top:2px">${coordStr}</div></div>` : ''}
-              <div style="font-size:10px;color:#475569;margin-top:4px;text-align:right">
+              ${ev.location_description ? `<div style="background:rgb(var(--c-slate-800));border-radius:3px;padding:4px 6px;margin-bottom:6px"><div style="font-size:9px;color:rgb(var(--c-slate-500));text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Location</div><div style="font-size:11px;color:rgb(var(--c-slate-300))">${esc(ev.location_description)}</div><div style="font-size:9px;color:rgb(var(--c-slate-600));font-family:'Courier New',monospace;margin-top:2px">${coordStr}</div></div>` : ''}
+              <div style="font-size:10px;color:rgb(var(--c-slate-600));margin-top:4px;text-align:right">
                 Detected ${formatDistanceToNow(new Date(ev.created_at), { addSuffix: true })}<br/>
                 <span style="font-family:'Courier New',monospace">${format(new Date(ev.created_at), 'dd MMM yyyy HH:mm')}</span>
               </div>
@@ -328,33 +276,31 @@ export default function MapView({
   }, [alertEvents, mapReady])
 
   const alarmLabel =
-    alarm.type === 'sos'      ? '🚨 SOS TRIGGERED'  :
     alarm.type === 'criminal' ? '⚠ CRIMINAL RECORD'  :
     alarm.type === 'suspect'  ? '◉ SUSPECT ALERT'    : '⚡ NODE OFFLINE'
   const alarmColor =
-    alarm.type === 'sos'      ? '#ef4444' :
     alarm.type === 'criminal' ? '#fb923c' :
     alarm.type === 'suspect'  ? '#fbbf24' : '#94a3b8'
 
   return (
     <div ref={containerRef} style={{ position: 'relative', height: '500px', width: '100%' }}
       className="rounded-xl overflow-hidden border border-slate-800">
-      <div ref={divRef} style={{ height: '100%', width: '100%', background: '#0f172a' }} />
+      <div ref={divRef} style={{ height: '100%', width: '100%', background: 'rgb(var(--c-slate-900))' }} />
 
       {alarm.active && (
         <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', zIndex: 1001, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}>
           <button onClick={() => alarmManager.silence()} className="animate-pulse"
-            style={{ background: '#dc2626', border: '2px solid #fca5a5', borderRadius: 4, color: '#fff', cursor: 'pointer', padding: '6px 16px', fontSize: 12, fontFamily: "'Courier New',monospace", fontWeight: 'bold', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
+            style={{ background: '#dc2626', border: '2px solid #fca5a5', borderRadius: 4, color: '#fff', cursor: 'pointer', padding: '6px 16px', fontSize: 14, fontFamily: "'Courier New',monospace", fontWeight: 'bold', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>
             ⬛ STOP ALARM
           </button>
-          <div style={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 3, padding: '2px 10px', fontSize: 9, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', color: alarmColor }}>
+          <div style={{ background: 'rgb(var(--c-slate-800))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: 3, padding: '2px 10px', fontSize: 11, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', color: alarmColor }}>
             {alarmLabel}
           </div>
         </div>
       )}
 
       <button onClick={toggleFullscreen} title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-        style={{ position: 'absolute', bottom: 40, right: 10, zIndex: 1001, background: '#1e293b', border: '1px solid #334155', borderRadius: 4, color: '#e2e8f0', cursor: 'pointer', padding: '5px 9px', fontSize: 11, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', lineHeight: '1', userSelect: 'none' }}>
+        style={{ position: 'absolute', bottom: 40, right: 10, zIndex: 1001, background: 'rgb(var(--c-slate-800))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: 4, color: 'rgb(var(--c-slate-200))', cursor: 'pointer', padding: '5px 9px', fontSize: 13, fontFamily: "'Courier New',monospace", letterSpacing: '0.5px', lineHeight: '1', userSelect: 'none' }}>
         {isFullscreen ? '⊡ EXIT FULL' : '⛶ FULLSCREEN'}
       </button>
     </div>

@@ -1,4 +1,4 @@
-# Rwanda Criminal Intelligence Management System (IMS)
+# Sentinel — National Intelligence Platform
 ## Plain-Language Guide — Who Uses It, What They Do, and Why It Matters
 
 ---

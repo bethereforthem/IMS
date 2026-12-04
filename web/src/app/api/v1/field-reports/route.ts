@@ -36,14 +36,13 @@ export const POST = withAuth(async (req: NextRequest, { user }: { user: AuthPayl
     if (offline_id) {
       const { data: existing } = await supabase
         .from('field_reports')
-        .select('id, alert_id, tracking_session_id')
+        .select('id, alert_id')
         .eq('offline_id', offline_id)
         .maybeSingle()
       if (existing) {
         return apiSuccess({
           id: existing.id,
           alert_id: existing.alert_id,
-          tracking_session_id: existing.tracking_session_id,
           already_synced: true,
         })
       }
@@ -142,24 +141,9 @@ export const POST = withAuth(async (req: NextRequest, { user }: { user: AuthPayl
       return apiError('Failed to save field report', 500)
     }
 
-    // 4. Auto-start tracking session for this agent
-    const { data: session, error: sessionErr } = await supabase
-      .from('agent_tracking_sessions')
-      .insert({
-        agent_id: user.user_id,
-        field_report_id: report.id,
-        status: 'ACTIVE',
-        started_at: new Date().toISOString(),
-      })
-      .select('id')
-      .single()
-
-    if (!sessionErr && session) {
-      await supabase
-        .from('field_reports')
-        .update({ tracking_session_id: session.id })
-        .eq('id', report.id)
-    }
+    // A fourth write used to happen here: a live tracking session following the
+    // officer who filed the report. Removed in P08 — it watched the officer, not
+    // the incident. The event, the alert and the report above are unchanged.
 
     await logAudit({
       event_type: 'FIELD_REPORT_SUBMITTED',
@@ -174,7 +158,6 @@ export const POST = withAuth(async (req: NextRequest, { user }: { user: AuthPayl
       id: report.id,
       alert_id: alert.id,
       intelligence_event_id: event.id,
-      tracking_session_id: session?.id ?? null,
     }, 201)
   } catch (err) {
     console.error('[field-reports POST]', err)

@@ -1,0 +1,2380 @@
+{
+  "task": "A_spatiotemporal_incident_risk",
+  "question": "For each district, will at least one incident be recorded there next week?",
+  "generated_at": "2026-08-31T07:00:33.952092+00:00",
+  "snapshot": {
+    "snapshot": "20260831_9a00298a46e9",
+    "created_at": "2026-08-31T05:38:01.936674+00:00",
+    "config_hash": "9a00298a46e9",
+    "total_rows": 495,
+    "row_counts": {
+      "community_threat_records": 40,
+      "intelligence_events": 72,
+      "cases": 51,
+      "case_suspects": 75,
+      "suspects": 99,
+      "corrections_records": 36,
+      "alerts": 122,
+      "ai_prediction_feedback": 0
+    }
+  },
+  "config_hash": "b6c6a5f5a70f",
+  "seed": 20260831,
+  "ship_rule": {
+    "metric": "average_precision",
+    "min_absolute_gain": 0.05,
+    "require_ci_excludes_zero": true,
+    "require_calibration_error_below": 0.15,
+    "require_gain_within_varying_buckets": true
+  },
+  "primary": {
+    "label": "primary",
+    "diagnostics": {
+      "sources": {
+        "community_threat_records": 40,
+        "intelligence_events": 55,
+        "cases": 38
+      },
+      "dropped_no_district": {
+        "community_threat_records": 0,
+        "intelligence_events": 17,
+        "cases": 13
+      },
+      "window": {
+        "rule": "earliest month from which every later month has >= 5 events",
+        "monthly_counts": {
+          "2023-01": 1,
+          "2025-11": 1,
+          "2025-12": 1,
+          "2026-01": 1,
+          "2026-02": 2,
+          "2026-03": 3,
+          "2026-04": 4,
+          "2026-05": 10,
+          "2026-06": 72,
+          "2026-07": 30,
+          "2026-08": 8
+        },
+        "window_start": "2026-05-01",
+        "window_end": "2026-08-22",
+        "events_excluded_as_backfill": 13,
+        "events_in_window": 120
+      },
+      "multi_source_window": {
+        "rule": "longest contiguous run of weeks with >= 2 of 3 sources reporting",
+        "window_start": "2026-06-02",
+        "window_end": "2026-07-07",
+        "weeks": 6,
+        "sources_per_week": {
+          "2023-01-10": 1,
+          "2025-11-18": 1,
+          "2025-12-16": 1,
+          "2026-01-13": 1,
+          "2026-02-03": 1,
+          "2026-02-17": 1,
+          "2026-03-03": 1,
+          "2026-03-17": 1,
+          "2026-03-24": 1,
+          "2026-04-07": 1,
+          "2026-04-14": 1,
+          "2026-04-28": 1,
+          "2026-05-05": 1,
+          "2026-05-12": 1,
+          "2026-05-19": 1,
+          "2026-05-26": 1,
+          "2026-06-02": 3,
+          "2026-06-09": 3,
+          "2026-06-16": 3,
+          "2026-06-23": 3,
+          "2026-06-30": 3,
+          "2026-07-07": 3,
+          "2026-08-18": 1
+        }
+      },
+      "calendar": {
+        "used": [],
+        "dropped": {
+          "cal_month": "seasonal, but the corpus spans 112 days \u2014 less than one annual cycle, so any coefficient measures trend, not season",
+          "cal_is_rainy_season": "seasonal, but the corpus spans 112 days \u2014 less than one annual cycle, so any coefficient measures trend, not season",
+          "cal_has_umuganda": "rarest level is observed in only 3 distinct time bucket(s) across 2 levels \u2014 below the 5 needed to estimate an effect",
+          "cal_iso_week": "seasonal, but the corpus spans 112 days \u2014 less than one annual cycle, so any coefficient measures trend, not season"
+        }
+      },
+      "panel": {
+        "rows": 510,
+        "districts": 30,
+        "buckets": 17,
+        "bucket_freq": "W-MON",
+        "positives": 63,
+        "base_rate": 0.12352941176470589,
+        "events_used": 120,
+        "final_week_dropped_unlabelled": 0
+      },
+      "source_mix_by_month": {
+        "2026-05": {
+          "case": 10,
+          "community_report": 0,
+          "intelligence_event": 0
+        },
+        "2026-06": {
+          "case": 11,
+          "community_report": 28,
+          "intelligence_event": 33
+        },
+        "2026-07": {
+          "case": 4,
+          "community_report": 12,
+          "intelligence_event": 14
+        },
+        "2026-08": {
+          "case": 0,
+          "community_report": 0,
+          "intelligence_event": 8
+        }
+      }
+    },
+    "features_used": [
+      "lag_1",
+      "lag_2",
+      "lag_4",
+      "roll_4_mean",
+      "hist_rate",
+      "hist_total",
+      "weeks_since_last",
+      "national_lag_1",
+      "alerts_lag_1"
+    ],
+    "folds": [
+      {
+        "fold": 0,
+        "test_bucket": "2026-06-09",
+        "n_train": 180,
+        "n_test": 30,
+        "positives_in_test": 8,
+        "scorable": true
+      },
+      {
+        "fold": 1,
+        "test_bucket": "2026-06-16",
+        "n_train": 210,
+        "n_test": 30,
+        "positives_in_test": 13,
+        "scorable": true
+      },
+      {
+        "fold": 2,
+        "test_bucket": "2026-06-23",
+        "n_train": 240,
+        "n_test": 30,
+        "positives_in_test": 7,
+        "scorable": true
+      },
+      {
+        "fold": 3,
+        "test_bucket": "2026-06-30",
+        "n_train": 270,
+        "n_test": 30,
+        "positives_in_test": 7,
+        "scorable": true
+      },
+      {
+        "fold": 4,
+        "test_bucket": "2026-07-07",
+        "n_train": 300,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      },
+      {
+        "fold": 5,
+        "test_bucket": "2026-07-14",
+        "n_train": 330,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      },
+      {
+        "fold": 6,
+        "test_bucket": "2026-07-21",
+        "n_train": 360,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      },
+      {
+        "fold": 7,
+        "test_bucket": "2026-07-28",
+        "n_train": 390,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      },
+      {
+        "fold": 8,
+        "test_bucket": "2026-08-04",
+        "n_train": 420,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      },
+      {
+        "fold": 9,
+        "test_bucket": "2026-08-11",
+        "n_train": 450,
+        "n_test": 30,
+        "positives_in_test": 1,
+        "scorable": true
+      },
+      {
+        "fold": 10,
+        "test_bucket": "2026-08-18",
+        "n_train": 480,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      }
+    ],
+    "scorable_folds": 5,
+    "leakage_check": {
+      "folds": 11,
+      "checks": [
+        {
+          "fold": 0,
+          "train_max_bucket": "2026-06-02",
+          "test_bucket": "2026-06-09",
+          "n_train": 180,
+          "n_test": 30
+        },
+        {
+          "fold": 1,
+          "train_max_bucket": "2026-06-09",
+          "test_bucket": "2026-06-16",
+          "n_train": 210,
+          "n_test": 30
+        },
+        {
+          "fold": 2,
+          "train_max_bucket": "2026-06-16",
+          "test_bucket": "2026-06-23",
+          "n_train": 240,
+          "n_test": 30
+        },
+        {
+          "fold": 3,
+          "train_max_bucket": "2026-06-23",
+          "test_bucket": "2026-06-30",
+          "n_train": 270,
+          "n_test": 30
+        },
+        {
+          "fold": 4,
+          "train_max_bucket": "2026-06-30",
+          "test_bucket": "2026-07-07",
+          "n_train": 300,
+          "n_test": 30
+        },
+        {
+          "fold": 5,
+          "train_max_bucket": "2026-07-07",
+          "test_bucket": "2026-07-14",
+          "n_train": 330,
+          "n_test": 30
+        },
+        {
+          "fold": 6,
+          "train_max_bucket": "2026-07-14",
+          "test_bucket": "2026-07-21",
+          "n_train": 360,
+          "n_test": 30
+        },
+        {
+          "fold": 7,
+          "train_max_bucket": "2026-07-21",
+          "test_bucket": "2026-07-28",
+          "n_train": 390,
+          "n_test": 30
+        },
+        {
+          "fold": 8,
+          "train_max_bucket": "2026-07-28",
+          "test_bucket": "2026-08-04",
+          "n_train": 420,
+          "n_test": 30
+        },
+        {
+          "fold": 9,
+          "train_max_bucket": "2026-08-04",
+          "test_bucket": "2026-08-11",
+          "n_train": 450,
+          "n_test": 30
+        },
+        {
+          "fold": 10,
+          "train_max_bucket": "2026-08-11",
+          "test_bucket": "2026-08-18",
+          "n_train": 480,
+          "n_test": 30
+        }
+      ]
+    },
+    "baselines_skipped": {
+      "baseline_seasonal_naive": "needs a year-ago observation for every test bucket; the corpus spans 112 days, so no bucket has one"
+    },
+    "results": {
+      "baseline_prior": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.14283950617283953,
+        "ap_lift_over_base": 1.3093621399176958,
+        "roc_auc": 0.5821995464852607,
+        "brier": 0.10006289434327993,
+        "log_loss": 0.3553525932240016,
+        "expected_calibration_error": 0.07742255639982912,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.07742255639982912,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 90,
+              "mean_predicted": 0.13888227513227513,
+              "observed_rate": 0.011111111111111112,
+              "gap": 0.12777116402116404
+            },
+            {
+              "bin": 1,
+              "n": 60,
+              "mean_predicted": 0.1544871794871795,
+              "observed_rate": 0.13333333333333333,
+              "gap": 0.021153846153846162
+            },
+            {
+              "bin": 2,
+              "n": 60,
+              "mean_predicted": 0.16944444444444443,
+              "observed_rate": 0.21666666666666667,
+              "gap": -0.04722222222222225
+            },
+            {
+              "bin": 3,
+              "n": 60,
+              "mean_predicted": 0.19393939393939388,
+              "observed_rate": 0.11666666666666667,
+              "gap": 0.07727272727272722
+            },
+            {
+              "bin": 4,
+              "n": 60,
+              "mean_predicted": 0.20518518518518516,
+              "observed_rate": 0.11666666666666667,
+              "gap": 0.0885185185185185
+            }
+          ]
+        }
+      },
+      "baseline_persistence": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.1183914617876882,
+        "ap_lift_over_base": 1.0852550663871419,
+        "roc_auc": 0.5345804988662132,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "baseline_district_history": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.14778261033482265,
+        "ap_lift_over_base": 1.3546739280692077,
+        "roc_auc": 0.6055839002267573,
+        "brier": 0.10228153186823462,
+        "log_loss": 0.35930408383324774,
+        "expected_calibration_error": 0.08430182325115383,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.08430182325115383,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 66,
+              "mean_predicted": 0.12262001244640135,
+              "observed_rate": 0.0,
+              "gap": 0.12262001244640135
+            },
+            {
+              "bin": 1,
+              "n": 67,
+              "mean_predicted": 0.1503367776502105,
+              "observed_rate": 0.1044776119402985,
+              "gap": 0.045859165709912
+            },
+            {
+              "bin": 2,
+              "n": 70,
+              "mean_predicted": 0.16779316263542451,
+              "observed_rate": 0.2,
+              "gap": -0.0322068373645755
+            },
+            {
+              "bin": 3,
+              "n": 64,
+              "mean_predicted": 0.19630190700503203,
+              "observed_rate": 0.125,
+              "gap": 0.07130190700503203
+            },
+            {
+              "bin": 4,
+              "n": 63,
+              "mean_predicted": 0.2672431124605053,
+              "observed_rate": 0.1111111111111111,
+              "gap": 0.1561320013493942
+            }
+          ]
+        }
+      },
+      "baseline_ewma": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.12377815485501482,
+        "ap_lift_over_base": 1.1346330861709693,
+        "roc_auc": 0.5234315948601663,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "logistic_l2": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.27923461109660236,
+        "ap_lift_over_base": 2.559650601718855,
+        "roc_auc": 0.7469765684051398,
+        "brier": 0.21661719191724566,
+        "log_loss": 1.1010270579635981,
+        "expected_calibration_error": 0.2673720584208172,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.2673720584208172,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 66,
+              "mean_predicted": 0.04895704178327004,
+              "observed_rate": 0.045454545454545456,
+              "gap": 0.003502496328724583
+            },
+            {
+              "bin": 1,
+              "n": 69,
+              "mean_predicted": 0.1097907186737233,
+              "observed_rate": 0.014492753623188406,
+              "gap": 0.0952979650505349
+            },
+            {
+              "bin": 2,
+              "n": 63,
+              "mean_predicted": 0.2460540228548666,
+              "observed_rate": 0.031746031746031744,
+              "gap": 0.21430799110883486
+            },
+            {
+              "bin": 3,
+              "n": 66,
+              "mean_predicted": 0.5879502738000685,
+              "observed_rate": 0.25757575757575757,
+              "gap": 0.3303745162243109
+            },
+            {
+              "bin": 4,
+              "n": 66,
+              "mean_predicted": 0.8957565670003913,
+              "observed_rate": 0.19696969696969696,
+              "gap": 0.6987868700306943
+            }
+          ]
+        }
+      },
+      "poisson_occurrence": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.2807339735851804,
+        "ap_lift_over_base": 2.5733947578641536,
+        "roc_auc": 0.7585978835978837,
+        "brier": 0.16043297059080713,
+        "log_loss": 0.5095468204182425,
+        "expected_calibration_error": 0.248255267954883,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.248255267954883,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 66,
+              "mean_predicted": 0.18527785270085884,
+              "observed_rate": 0.015151515151515152,
+              "gap": 0.1701263375493437
+            },
+            {
+              "bin": 1,
+              "n": 66,
+              "mean_predicted": 0.2115545615514554,
+              "observed_rate": 0.0,
+              "gap": 0.2115545615514554
+            },
+            {
+              "bin": 2,
+              "n": 66,
+              "mean_predicted": 0.2979987464368865,
+              "observed_rate": 0.13636363636363635,
+              "gap": 0.16163511007325015
+            },
+            {
+              "bin": 3,
+              "n": 66,
+              "mean_predicted": 0.3870266004034954,
+              "observed_rate": 0.12121212121212122,
+              "gap": 0.2658144791913742
+            },
+            {
+              "bin": 4,
+              "n": 66,
+              "mean_predicted": 0.7048731241362642,
+              "observed_rate": 0.2727272727272727,
+              "gap": 0.43214585140899153
+            }
+          ]
+        }
+      },
+      "random_forest_depth3": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.24748479731802323,
+        "ap_lift_over_base": 2.2686106420818795,
+        "roc_auc": 0.7633219954648527,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "logistic_l2_calibrated": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.2160111507327266,
+        "ap_lift_over_base": 1.9801022150499938,
+        "roc_auc": 0.6631235827664399,
+        "brier": 0.09390905056252366,
+        "log_loss": 0.3445055314624459,
+        "expected_calibration_error": 0.056129391860200314,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.056129391860200314,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 66,
+              "mean_predicted": 0.011961090403217715,
+              "observed_rate": 0.07575757575757576,
+              "gap": -0.06379648535435804
+            },
+            {
+              "bin": 1,
+              "n": 66,
+              "mean_predicted": 0.06825427664267518,
+              "observed_rate": 0.06060606060606061,
+              "gap": 0.007648216036614572
+            },
+            {
+              "bin": 2,
+              "n": 66,
+              "mean_predicted": 0.09946409476610975,
+              "observed_rate": 0.10606060606060606,
+              "gap": -0.006596511294496316
+            },
+            {
+              "bin": 3,
+              "n": 66,
+              "mean_predicted": 0.15228406032938385,
+              "observed_rate": 0.0,
+              "gap": 0.15228406032938385
+            },
+            {
+              "bin": 4,
+              "n": 66,
+              "mean_predicted": 0.35335198931645184,
+              "observed_rate": 0.30303030303030304,
+              "gap": 0.0503216862861488
+            }
+          ]
+        }
+      },
+      "poisson_occurrence_calibrated": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.2577532879295234,
+        "ap_lift_over_base": 2.362738472687298,
+        "roc_auc": 0.6968065003779288,
+        "brier": 0.10606206929751556,
+        "log_loss": 0.5450225904319524,
+        "expected_calibration_error": 0.1247612154504962,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.1247612154504962,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 66,
+              "mean_predicted": 0.005218060263078324,
+              "observed_rate": 0.12121212121212122,
+              "gap": -0.1159940609490429
+            },
+            {
+              "bin": 1,
+              "n": 66,
+              "mean_predicted": 0.13668377632657067,
+              "observed_rate": 0.015151515151515152,
+              "gap": 0.12153226117505551
+            },
+            {
+              "bin": 2,
+              "n": 66,
+              "mean_predicted": 0.2144513843070231,
+              "observed_rate": 0.0,
+              "gap": 0.2144513843070231
+            },
+            {
+              "bin": 3,
+              "n": 69,
+              "mean_predicted": 0.2647676523336461,
+              "observed_rate": 0.10144927536231885,
+              "gap": 0.16331837697132723
+            },
+            {
+              "bin": 4,
+              "n": 63,
+              "mean_predicted": 0.3163221513779658,
+              "observed_rate": 0.31746031746031744,
+              "gap": -0.0011381660823516215
+            }
+          ]
+        }
+      },
+      "random_forest_depth3_calibrated": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.22792472466650604,
+        "ap_lift_over_base": 2.089309976109639,
+        "roc_auc": 0.7585034013605443,
+        "brier": 0.11584976170234151,
+        "log_loss": 0.482524114515871,
+        "expected_calibration_error": 0.11847063827038773,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.11847063827038773,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 67,
+              "mean_predicted": 0.03830069743396514,
+              "observed_rate": 0.014925373134328358,
+              "gap": 0.023375324299636784
+            },
+            {
+              "bin": 1,
+              "n": 65,
+              "mean_predicted": 0.1258101556131916,
+              "observed_rate": 0.0,
+              "gap": 0.1258101556131916
+            },
+            {
+              "bin": 2,
+              "n": 67,
+              "mean_predicted": 0.21336147375702783,
+              "observed_rate": 0.11940298507462686,
+              "gap": 0.09395848868240096
+            },
+            {
+              "bin": 3,
+              "n": 65,
+              "mean_predicted": 0.30204948991993424,
+              "observed_rate": 0.12307692307692308,
+              "gap": 0.17897256684301116
+            },
+            {
+              "bin": 4,
+              "n": 66,
+              "mean_predicted": 0.46095557878451887,
+              "observed_rate": 0.2878787878787879,
+              "gap": 0.17307679090573097
+            }
+          ]
+        }
+      },
+      "heuristic_deployed": {
+        "n": 330,
+        "positives": 36,
+        "base_rate": 0.10909090909090909,
+        "average_precision": 0.12789001122334454,
+        "ap_lift_over_base": 1.1723251028806583,
+        "roc_auc": 0.529714663643235,
+        "brier": 0.11132969678181819,
+        "log_loss": 1.998022086839339,
+        "expected_calibration_error": 0.07509090817878786,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.07509090909090907,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 330,
+              "mean_predicted": 0.03400000000000001,
+              "observed_rate": 0.10909090909090909,
+              "gap": -0.07509090909090907
+            }
+          ]
+        }
+      }
+    },
+    "best_baseline": "baseline_district_history",
+    "best_model": "poisson_occurrence",
+    "bootstrap_delta": {
+      "observed_delta": 0.13295136325035772,
+      "ci_low": 0.04490108753527707,
+      "ci_high": 0.2859875809573917,
+      "ci_level": 0.95,
+      "excludes_zero": true,
+      "resamples_used": 2000,
+      "block": "district"
+    },
+    "decision": {
+      "ship": false,
+      "reasons": [
+        "expected calibration error 0.248 exceeds the 0.15 limit",
+        "restricted to the 5 weeks with any positive, the gain is +0.0078 with 95% CI [-0.0970, +0.1767], which includes zero \u2014 the pooled gain comes from weeks in which nothing was reported anywhere"
+      ],
+      "gain": 0.13295136325035772,
+      "metric": "average_precision"
+    },
+    "restricted_to_varying_weeks": {
+      "what": "pooled metrics restricted to test weeks containing at least one positive",
+      "why": "separates spatial discrimination from detecting a national reporting gap",
+      "n_rows": 150,
+      "n_weeks": 5,
+      "poisson_occurrence": {
+        "n": 150,
+        "positives": 36,
+        "base_rate": 0.24,
+        "average_precision": 0.31564842157782835,
+        "ap_lift_over_base": 1.3152017565742848,
+        "roc_auc": 0.577485380116959,
+        "brier": 0.26661075697827014,
+        "log_loss": 0.7567706662088539,
+        "expected_calibration_error": 0.2590790156034241
+      },
+      "baseline_district_history": {
+        "n": 150,
+        "positives": 36,
+        "base_rate": 0.24,
+        "average_precision": 0.3078648547563565,
+        "ap_lift_over_base": 1.2827702281514854,
+        "roc_auc": 0.5734649122807016,
+        "brier": 0.1827452283524022,
+        "log_loss": 0.5519657699166497,
+        "expected_calibration_error": 0.10093923934580021
+      },
+      "bootstrap_delta": {
+        "observed_delta": 0.0077835668214718545,
+        "ci_low": -0.09699190114444489,
+        "ci_high": 0.1767461617452798,
+        "ci_level": 0.95,
+        "excludes_zero": false,
+        "resamples_used": 2000,
+        "block": "district"
+      },
+      "gain": 0.0077835668214718545
+    },
+    "deployment_comparison": {
+      "challenger": "baseline_district_history",
+      "incumbent": "heuristic_deployed",
+      "challenger_ap": 0.14778261033482265,
+      "incumbent_ap": 0.12789001122334454,
+      "challenger_auc": 0.6055839002267573,
+      "incumbent_auc": 0.529714663643235,
+      "bootstrap_delta": {
+        "observed_delta": 0.019892599111478115,
+        "ci_low": -0.02392084179951909,
+        "ci_high": 0.05401891189735267,
+        "ci_level": 0.95,
+        "excludes_zero": false,
+        "resamples_used": 2000,
+        "block": "district"
+      },
+      "restricted": {
+        "challenger_ap": 0.3078648547563565,
+        "incumbent_ap": 0.24873015873015875
+      }
+    },
+    "per_district": {
+      "baseline_district_history": [
+        {
+          "group": "Bugesera",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.8
+        },
+        {
+          "group": "Burera",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.125,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.30000000000000004
+        },
+        {
+          "group": "Gakenke",
+          "n": 11,
+          "positives": 2,
+          "average_precision": 0.14646464646464646,
+          "base_rate": 0.18181818181818182,
+          "roc_auc": 0.05555555555555558
+        },
+        {
+          "group": "Gasabo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Gatsibo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Gicumbi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.125,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.30000000000000004
+        },
+        {
+          "group": "Gisagara",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Huye",
+          "n": 11,
+          "positives": 2,
+          "average_precision": 0.26666666666666666,
+          "base_rate": 0.18181818181818182,
+          "roc_auc": 0.4444444444444445
+        },
+        {
+          "group": "Kamonyi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Karongi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.2,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.6
+        },
+        {
+          "group": "Kayonza",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.125,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.30000000000000004
+        },
+        {
+          "group": "Kicukiro",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.21313131313131314,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.125
+        },
+        {
+          "group": "Kirehe",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.28968253968253965,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.41666666666666663
+        },
+        {
+          "group": "Muhanga",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Musanze",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.2216931216931217,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.16666666666666666
+        },
+        {
+          "group": "Ngoma",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.125,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.30000000000000004
+        },
+        {
+          "group": "Ngororero",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Nyabihu",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Nyagatare",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.8
+        },
+        {
+          "group": "Nyamagabe",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.125,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.30000000000000004
+        },
+        {
+          "group": "Nyamasheke",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Nyanza",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyarugenge",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.25,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.2916666666666667
+        },
+        {
+          "group": "Nyaruguru",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.9
+        },
+        {
+          "group": "Rubavu",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Ruhango",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Rulindo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.9
+        },
+        {
+          "group": "Rusizi",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rutsiro",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Rwamagana",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        }
+      ],
+      "poisson_occurrence": [
+        {
+          "group": "Bugesera",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.9
+        },
+        {
+          "group": "Burera",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Gakenke",
+          "n": 11,
+          "positives": 2,
+          "average_precision": 0.8333333333333333,
+          "base_rate": 0.18181818181818182,
+          "roc_auc": 0.9444444444444444
+        },
+        {
+          "group": "Gasabo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.25,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.7
+        },
+        {
+          "group": "Gatsibo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Gicumbi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Gisagara",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Huye",
+          "n": 11,
+          "positives": 2,
+          "average_precision": 0.45,
+          "base_rate": 0.18181818181818182,
+          "roc_auc": 0.7777777777777779
+        },
+        {
+          "group": "Kamonyi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Karongi",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.9
+        },
+        {
+          "group": "Kayonza",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Kicukiro",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.8333333333333333,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.875
+        },
+        {
+          "group": "Kirehe",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.5,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.75
+        },
+        {
+          "group": "Muhanga",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Musanze",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.6388888888888888,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.875
+        },
+        {
+          "group": "Ngoma",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Ngororero",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Nyabihu",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Nyagatare",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.9
+        },
+        {
+          "group": "Nyamagabe",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Nyamasheke",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Nyanza",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyarugenge",
+          "n": 11,
+          "positives": 3,
+          "average_precision": 0.3909090909090909,
+          "base_rate": 0.2727272727272727,
+          "roc_auc": 0.49999999999999994
+        },
+        {
+          "group": "Nyaruguru",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.8
+        },
+        {
+          "group": "Rubavu",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.8
+        },
+        {
+          "group": "Ruhango",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Rulindo",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.8
+        },
+        {
+          "group": "Rusizi",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rutsiro",
+          "n": 11,
+          "positives": 1,
+          "average_precision": 0.16666666666666666,
+          "base_rate": 0.09090909090909091,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Rwamagana",
+          "n": 11,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        }
+      ]
+    },
+    "pooled_test_rows": 330,
+    "pooled_positives": 36,
+    "min_train_buckets": 6,
+    "calibration_status": {
+      "logistic_l2_calibrated": "calibrated on 60 rows from the last 2 training weeks",
+      "poisson_occurrence_calibrated": "calibrated on 60 rows from the last 2 training weeks",
+      "random_forest_depth3_calibrated": "calibrated on 60 rows from the last 2 training weeks"
+    }
+  },
+  "sensitivity": {
+    "label": "sensitivity_dense_window",
+    "diagnostics": {
+      "sources": {
+        "community_threat_records": 40,
+        "intelligence_events": 55,
+        "cases": 38
+      },
+      "dropped_no_district": {
+        "community_threat_records": 0,
+        "intelligence_events": 17,
+        "cases": 13
+      },
+      "window": {
+        "rule": "explicit override (sensitivity analysis)",
+        "window_start": "2026-06-02",
+        "window_end": "2026-07-13"
+      },
+      "multi_source_window": {
+        "rule": "longest contiguous run of weeks with >= 2 of 3 sources reporting",
+        "window_start": "2026-06-02",
+        "window_end": "2026-07-07",
+        "weeks": 6,
+        "sources_per_week": {
+          "2023-01-10": 1,
+          "2025-11-18": 1,
+          "2025-12-16": 1,
+          "2026-01-13": 1,
+          "2026-02-03": 1,
+          "2026-02-17": 1,
+          "2026-03-03": 1,
+          "2026-03-17": 1,
+          "2026-03-24": 1,
+          "2026-04-07": 1,
+          "2026-04-14": 1,
+          "2026-04-28": 1,
+          "2026-05-05": 1,
+          "2026-05-12": 1,
+          "2026-05-19": 1,
+          "2026-05-26": 1,
+          "2026-06-02": 3,
+          "2026-06-09": 3,
+          "2026-06-16": 3,
+          "2026-06-23": 3,
+          "2026-06-30": 3,
+          "2026-07-07": 3,
+          "2026-08-18": 1
+        }
+      },
+      "calendar": {
+        "used": [],
+        "dropped": {
+          "cal_month": "seasonal, but the corpus spans 35 days \u2014 less than one annual cycle, so any coefficient measures trend, not season",
+          "cal_is_rainy_season": "seasonal, but the corpus spans 35 days \u2014 less than one annual cycle, so any coefficient measures trend, not season",
+          "cal_has_umuganda": "rarest level is observed in only 1 distinct time bucket(s) across 2 levels \u2014 below the 5 needed to estimate an effect",
+          "cal_iso_week": "seasonal, but the corpus spans 35 days \u2014 less than one annual cycle, so any coefficient measures trend, not season"
+        }
+      },
+      "panel": {
+        "rows": 180,
+        "districts": 30,
+        "buckets": 6,
+        "bucket_freq": "W-MON",
+        "positives": 46,
+        "base_rate": 0.25555555555555554,
+        "events_used": 102,
+        "final_week_dropped_unlabelled": 0
+      },
+      "source_mix_by_month": {
+        "2026-06": {
+          "case": 11,
+          "community_report": 28,
+          "intelligence_event": 33
+        },
+        "2026-07": {
+          "case": 4,
+          "community_report": 12,
+          "intelligence_event": 14
+        }
+      }
+    },
+    "features_used": [
+      "lag_1",
+      "lag_2",
+      "lag_4",
+      "roll_4_mean",
+      "hist_rate",
+      "hist_total",
+      "weeks_since_last",
+      "national_lag_1",
+      "alerts_lag_1"
+    ],
+    "folds": [
+      {
+        "fold": 0,
+        "test_bucket": "2026-06-23",
+        "n_train": 90,
+        "n_test": 30,
+        "positives_in_test": 7,
+        "scorable": true
+      },
+      {
+        "fold": 1,
+        "test_bucket": "2026-06-30",
+        "n_train": 120,
+        "n_test": 30,
+        "positives_in_test": 7,
+        "scorable": true
+      },
+      {
+        "fold": 2,
+        "test_bucket": "2026-07-07",
+        "n_train": 150,
+        "n_test": 30,
+        "positives_in_test": 0,
+        "scorable": false
+      }
+    ],
+    "scorable_folds": 2,
+    "leakage_check": {
+      "folds": 3,
+      "checks": [
+        {
+          "fold": 0,
+          "train_max_bucket": "2026-06-16",
+          "test_bucket": "2026-06-23",
+          "n_train": 90,
+          "n_test": 30
+        },
+        {
+          "fold": 1,
+          "train_max_bucket": "2026-06-23",
+          "test_bucket": "2026-06-30",
+          "n_train": 120,
+          "n_test": 30
+        },
+        {
+          "fold": 2,
+          "train_max_bucket": "2026-06-30",
+          "test_bucket": "2026-07-07",
+          "n_train": 150,
+          "n_test": 30
+        }
+      ]
+    },
+    "baselines_skipped": {
+      "baseline_seasonal_naive": "needs a year-ago observation for every test bucket; the corpus spans 35 days, so no bucket has one"
+    },
+    "results": {
+      "baseline_prior": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.23333333333333334,
+        "ap_lift_over_base": 1.5,
+        "roc_auc": 0.6973684210526316,
+        "brier": 0.15838775720164605,
+        "log_loss": 0.5026530177719609,
+        "expected_calibration_error": 0.17351851851851854,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.17351851851851854,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 60,
+              "mean_predicted": 0.31583333333333335,
+              "observed_rate": 0.11666666666666667,
+              "gap": 0.1991666666666667
+            },
+            {
+              "bin": 1,
+              "n": 30,
+              "mean_predicted": 0.3555555555555557,
+              "observed_rate": 0.23333333333333334,
+              "gap": 0.12222222222222234
+            }
+          ]
+        }
+      },
+      "baseline_persistence": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.15192743764172337,
+        "ap_lift_over_base": 0.9766763848396502,
+        "roc_auc": 0.48496240601503754,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "baseline_district_history": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.2644783625410585,
+        "ap_lift_over_base": 1.7002180449068045,
+        "roc_auc": 0.6630639097744361,
+        "brier": 0.16966884683099576,
+        "log_loss": 0.5244172798282141,
+        "expected_calibration_error": 0.19522069370958256,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.19522069370958256,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 41,
+              "mean_predicted": 0.28520325203252034,
+              "observed_rate": 0.12195121951219512,
+              "gap": 0.16325203252032522
+            },
+            {
+              "bin": 1,
+              "n": 20,
+              "mean_predicted": 0.34553703703703703,
+              "observed_rate": 0.05,
+              "gap": 0.29553703703703704
+            },
+            {
+              "bin": 2,
+              "n": 14,
+              "mean_predicted": 0.36825396825396817,
+              "observed_rate": 0.35714285714285715,
+              "gap": 0.011111111111111016
+            },
+            {
+              "bin": 3,
+              "n": 15,
+              "mean_predicted": 0.5206821869488535,
+              "observed_rate": 0.2,
+              "gap": 0.3206821869488535
+            }
+          ]
+        }
+      },
+      "baseline_ewma": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.21950070955464876,
+        "ap_lift_over_base": 1.4110759899941705,
+        "roc_auc": 0.5159774436090225,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "logistic_l2": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.22387917757038944,
+        "ap_lift_over_base": 1.439223284381075,
+        "roc_auc": 0.6010338345864661,
+        "brier": 0.2536458485547622,
+        "log_loss": 0.70104539839402,
+        "expected_calibration_error": 0.32419525457806697,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.32419525457806697,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 18,
+              "mean_predicted": 0.19441571230509272,
+              "observed_rate": 0.1111111111111111,
+              "gap": 0.08330460119398161
+            },
+            {
+              "bin": 1,
+              "n": 20,
+              "mean_predicted": 0.3709388121638534,
+              "observed_rate": 0.05,
+              "gap": 0.3209388121638534
+            },
+            {
+              "bin": 2,
+              "n": 19,
+              "mean_predicted": 0.5232293464253895,
+              "observed_rate": 0.2631578947368421,
+              "gap": 0.26007145168854745
+            },
+            {
+              "bin": 3,
+              "n": 16,
+              "mean_predicted": 0.6377392130430483,
+              "observed_rate": 0.125,
+              "gap": 0.5127392130430483
+            },
+            {
+              "bin": 4,
+              "n": 17,
+              "mean_predicted": 0.7125958150874186,
+              "observed_rate": 0.23529411764705882,
+              "gap": 0.47730169744035983
+            }
+          ]
+        }
+      },
+      "poisson_occurrence": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.19159041718600883,
+        "ap_lift_over_base": 1.2316526819100568,
+        "roc_auc": 0.5629699248120301,
+        "brier": 0.21451269832133207,
+        "log_loss": 0.6212560267033373,
+        "expected_calibration_error": 0.29114050592444085,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.29114050592444085,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 21,
+              "mean_predicted": 0.38035176152411126,
+              "observed_rate": 0.09523809523809523,
+              "gap": 0.28511366628601603
+            },
+            {
+              "bin": 1,
+              "n": 15,
+              "mean_predicted": 0.4231078210616738,
+              "observed_rate": 0.2,
+              "gap": 0.22310782106167376
+            },
+            {
+              "bin": 2,
+              "n": 18,
+              "mean_predicted": 0.45641262002672506,
+              "observed_rate": 0.1111111111111111,
+              "gap": 0.34530150891561395
+            },
+            {
+              "bin": 3,
+              "n": 18,
+              "mean_predicted": 0.48058538470934337,
+              "observed_rate": 0.2222222222222222,
+              "gap": 0.25836316248712116
+            },
+            {
+              "bin": 4,
+              "n": 18,
+              "mean_predicted": 0.5001487300010556,
+              "observed_rate": 0.16666666666666666,
+              "gap": 0.333482063334389
+            }
+          ]
+        }
+      },
+      "random_forest_depth3": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.21538276492885539,
+        "ap_lift_over_base": 1.384603488828356,
+        "roc_auc": 0.5568609022556391,
+        "brier": null,
+        "calibration_note": "scorer emits a ranking, not a probability \u2014 Brier and ECE would not be comparable",
+        "is_calibrated": false
+      },
+      "logistic_l2_calibrated": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.21223390721395477,
+        "ap_lift_over_base": 1.3643608320897092,
+        "roc_auc": 0.6494360902255639,
+        "brier": 0.1498355903439671,
+        "log_loss": 0.4794274759776598,
+        "expected_calibration_error": 0.14354048316072054,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.14354048316072054,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 18,
+              "mean_predicted": 0.22604376379853364,
+              "observed_rate": 0.0,
+              "gap": 0.22604376379853364
+            },
+            {
+              "bin": 1,
+              "n": 22,
+              "mean_predicted": 0.25080398584811975,
+              "observed_rate": 0.18181818181818182,
+              "gap": 0.06898580402993792
+            },
+            {
+              "bin": 2,
+              "n": 42,
+              "mean_predicted": 0.33423920784274364,
+              "observed_rate": 0.21428571428571427,
+              "gap": 0.11995349355702936
+            },
+            {
+              "bin": 3,
+              "n": 8,
+              "mean_predicted": 0.4117651647546718,
+              "observed_rate": 0.125,
+              "gap": 0.2867651647546718
+            }
+          ]
+        }
+      },
+      "poisson_occurrence_calibrated": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.22182244848126234,
+        "ap_lift_over_base": 1.4260014545224007,
+        "roc_auc": 0.6616541353383458,
+        "brier": 0.14859557304646712,
+        "log_loss": 0.4780919373072195,
+        "expected_calibration_error": 0.15291246609073295,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.15291246609073295,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 23,
+              "mean_predicted": 0.24292258566609723,
+              "observed_rate": 0.0,
+              "gap": 0.24292258566609723
+            },
+            {
+              "bin": 1,
+              "n": 13,
+              "mean_predicted": 0.2996666080200582,
+              "observed_rate": 0.07692307692307693,
+              "gap": 0.22274353109698125
+            },
+            {
+              "bin": 2,
+              "n": 23,
+              "mean_predicted": 0.32414756886856333,
+              "observed_rate": 0.2608695652173913,
+              "gap": 0.06327800365117203
+            },
+            {
+              "bin": 3,
+              "n": 13,
+              "mean_predicted": 0.34536805270116216,
+              "observed_rate": 0.3076923076923077,
+              "gap": 0.037675745008854455
+            },
+            {
+              "bin": 4,
+              "n": 18,
+              "mean_predicted": 0.351892100249606,
+              "observed_rate": 0.16666666666666666,
+              "gap": 0.18522543358293933
+            }
+          ]
+        }
+      },
+      "random_forest_depth3_calibrated": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.23801445578231292,
+        "ap_lift_over_base": 1.5300929300291546,
+        "roc_auc": 0.6926691729323309,
+        "brier": 0.1447419228595232,
+        "log_loss": 0.4671053856884694,
+        "expected_calibration_error": 0.1486133757441365,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.1486133757441365,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 19,
+              "mean_predicted": 0.20882502878053524,
+              "observed_rate": 0.0,
+              "gap": 0.20882502878053524
+            },
+            {
+              "bin": 1,
+              "n": 19,
+              "mean_predicted": 0.28460207387816877,
+              "observed_rate": 0.05263157894736842,
+              "gap": 0.23197049493080035
+            },
+            {
+              "bin": 2,
+              "n": 18,
+              "mean_predicted": 0.3386716084260568,
+              "observed_rate": 0.3333333333333333,
+              "gap": 0.005338275092723499
+            },
+            {
+              "bin": 3,
+              "n": 32,
+              "mean_predicted": 0.34969214413385424,
+              "observed_rate": 0.21875,
+              "gap": 0.13094214413385424
+            },
+            {
+              "bin": 4,
+              "n": 2,
+              "mean_predicted": 0.356925651252275,
+              "observed_rate": 0.0,
+              "gap": 0.356925651252275
+            }
+          ]
+        }
+      },
+      "heuristic_deployed": {
+        "n": 90,
+        "positives": 14,
+        "base_rate": 0.15555555555555556,
+        "average_precision": 0.19126984126984126,
+        "ap_lift_over_base": 1.2295918367346939,
+        "roc_auc": 0.5098684210526315,
+        "brier": 0.16331555531111114,
+        "log_loss": 2.6547700723205954,
+        "expected_calibration_error": 0.1693333325444445,
+        "is_calibrated": true,
+        "calibration": {
+          "ece": 0.16933333333333336,
+          "bins": [
+            {
+              "bin": 0,
+              "n": 72,
+              "mean_predicted": 0.002777777777777778,
+              "observed_rate": 0.1527777777777778,
+              "gap": -0.15000000000000002
+            },
+            {
+              "bin": 1,
+              "n": 18,
+              "mean_predicted": 0.41333333333333333,
+              "observed_rate": 0.16666666666666666,
+              "gap": 0.24666666666666667
+            }
+          ]
+        }
+      }
+    },
+    "best_baseline": "baseline_district_history",
+    "best_model": "random_forest_depth3_calibrated",
+    "bootstrap_delta": {
+      "observed_delta": -0.026463906758745576,
+      "ci_low": -0.1484036939125872,
+      "ci_high": 0.04497049344782918,
+      "ci_level": 0.95,
+      "excludes_zero": false,
+      "resamples_used": 2000,
+      "block": "district"
+    },
+    "decision": {
+      "ship": false,
+      "reasons": [
+        "average_precision gain over the best baseline is -0.0265, below the required +0.05",
+        "95% CI on the gain is [-0.1484, +0.0450] and includes zero"
+      ],
+      "gain": -0.026463906758745576,
+      "metric": "average_precision"
+    },
+    "restricted_to_varying_weeks": {
+      "what": "pooled metrics restricted to test weeks containing at least one positive",
+      "why": "separates spatial discrimination from detecting a national reporting gap",
+      "n_rows": 60,
+      "n_weeks": 2,
+      "random_forest_depth3_calibrated": {
+        "n": 60,
+        "positives": 14,
+        "base_rate": 0.23333333333333334,
+        "average_precision": 0.23801445578231295,
+        "ap_lift_over_base": 1.0200619533527697,
+        "roc_auc": 0.4922360248447205,
+        "brier": 0.19063589774631393,
+        "log_loss": 0.5710338075485449,
+        "expected_calibration_error": 0.10910093453342579
+      },
+      "baseline_district_history": {
+        "n": 60,
+        "positives": 14,
+        "base_rate": 0.23333333333333334,
+        "average_precision": 0.3298424633011099,
+        "ap_lift_over_base": 1.4136105570047566,
+        "roc_auc": 0.5690993788819876,
+        "brier": 0.19581090563557385,
+        "log_loss": 0.5811902205158322,
+        "expected_calibration_error": 0.12982716049382714
+      },
+      "bootstrap_delta": {
+        "observed_delta": -0.09182800751879694,
+        "ci_low": -0.22842983913606793,
+        "ci_high": -0.004845311410132491,
+        "ci_level": 0.95,
+        "excludes_zero": true,
+        "resamples_used": 2000,
+        "block": "district"
+      },
+      "gain": -0.09182800751879694
+    },
+    "deployment_comparison": {
+      "challenger": "baseline_district_history",
+      "incumbent": "heuristic_deployed",
+      "challenger_ap": 0.2644783625410585,
+      "incumbent_ap": 0.19126984126984126,
+      "challenger_auc": 0.6630639097744361,
+      "incumbent_auc": 0.5098684210526315,
+      "bootstrap_delta": {
+        "observed_delta": 0.07320852127121724,
+        "ci_low": -0.03136844699867288,
+        "ci_high": 0.21909732489385478,
+        "ci_level": 0.95,
+        "excludes_zero": false,
+        "resamples_used": 2000,
+        "block": "district"
+      },
+      "restricted": {
+        "challenger_ap": 0.3298424633011099,
+        "incumbent_ap": 0.25695970695970693
+      }
+    },
+    "per_district": {
+      "baseline_district_history": [
+        {
+          "group": "Bugesera",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Burera",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gakenke",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gasabo",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Gatsibo",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gicumbi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gisagara",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Huye",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Kamonyi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Karongi",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Kayonza",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Kicukiro",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.0
+        },
+        {
+          "group": "Kirehe",
+          "n": 3,
+          "positives": 2,
+          "average_precision": 0.8333333333333333,
+          "base_rate": 0.6666666666666666,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Muhanga",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Musanze",
+          "n": 3,
+          "positives": 2,
+          "average_precision": 0.5833333333333333,
+          "base_rate": 0.6666666666666666,
+          "roc_auc": 0.0
+        },
+        {
+          "group": "Ngoma",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Ngororero",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyabihu",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyagatare",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Nyamagabe",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyamasheke",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyanza",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyarugenge",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.3333333333333333,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.0
+        },
+        {
+          "group": "Nyaruguru",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Rubavu",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Ruhango",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rulindo",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Rusizi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rutsiro",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rwamagana",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        }
+      ],
+      "random_forest_depth3_calibrated": [
+        {
+          "group": "Bugesera",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Burera",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gakenke",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gasabo",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Gatsibo",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gicumbi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Gisagara",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Huye",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Kamonyi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Karongi",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Kayonza",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Kicukiro",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Kirehe",
+          "n": 3,
+          "positives": 2,
+          "average_precision": 1.0,
+          "base_rate": 0.6666666666666666,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Muhanga",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Musanze",
+          "n": 3,
+          "positives": 2,
+          "average_precision": 1.0,
+          "base_rate": 0.6666666666666666,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Ngoma",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Ngororero",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyabihu",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyagatare",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Nyamagabe",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyamasheke",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyanza",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Nyarugenge",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 1.0,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 1.0
+        },
+        {
+          "group": "Nyaruguru",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Rubavu",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Ruhango",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rulindo",
+          "n": 3,
+          "positives": 1,
+          "average_precision": 0.5,
+          "base_rate": 0.3333333333333333,
+          "roc_auc": 0.5
+        },
+        {
+          "group": "Rusizi",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rutsiro",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        },
+        {
+          "group": "Rwamagana",
+          "n": 3,
+          "positives": 0,
+          "undefined": "no positives in the test set"
+        }
+      ]
+    },
+    "pooled_test_rows": 90,
+    "pooled_positives": 14,
+    "min_train_buckets": 3,
+    "calibration_status": {
+      "logistic_l2_calibrated": "calibrated on 60 rows from the last 2 training weeks",
+      "poisson_occurrence_calibrated": "calibrated on 60 rows from the last 2 training weeks",
+      "random_forest_depth3_calibrated": "calibrated on 60 rows from the last 2 training weeks"
+    },
+    "window_rule": {
+      "rule": "longest contiguous run of weeks with >= 2 of 3 sources reporting",
+      "window_start": "2026-06-02",
+      "window_end": "2026-07-07",
+      "weeks": 6,
+      "sources_per_week": {
+        "2023-01-10": 1,
+        "2025-11-18": 1,
+        "2025-12-16": 1,
+        "2026-01-13": 1,
+        "2026-02-03": 1,
+        "2026-02-17": 1,
+        "2026-03-03": 1,
+        "2026-03-17": 1,
+        "2026-03-24": 1,
+        "2026-04-07": 1,
+        "2026-04-14": 1,
+        "2026-04-28": 1,
+        "2026-05-05": 1,
+        "2026-05-12": 1,
+        "2026-05-19": 1,
+        "2026-05-26": 1,
+        "2026-06-02": 3,
+        "2026-06-09": 3,
+        "2026-06-16": 3,
+        "2026-06-23": 3,
+        "2026-06-30": 3,
+        "2026-07-07": 3,
+        "2026-08-18": 1
+      }
+    }
+  }
+}

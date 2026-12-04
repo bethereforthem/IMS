@@ -4,6 +4,8 @@ import { StatCard } from '@/components/shared/StatCard'
 import { InmateDetailModal } from '@/components/shared/InmateDetailModal'
 import { correctionsApi, apiErrorMessage } from '@/lib/api'
 import { generateCustodyPdf } from '@/lib/custody-pdf'
+import { useConfirm } from '@/components/shared/ConfirmProvider'
+import { notifySuccess, notifyError } from '@/lib/notify'
 import { format, differenceInDays } from 'date-fns'
 import {
   FileText, Clock, Users, TrendingUp, Eye, Download, Loader2, Search,
@@ -11,10 +13,19 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  Legend, ResponsiveContainer,
+  BarChart,
+  Bar,
+  ResponsiveContainer,
 } from 'recharts'
+import {
+  ChartGrid,
+  ChartLegend,
+  ChartTooltip,
+  ChartXAxis,
+  ChartYAxis,
+} from '@/components/charts/ChartPrimitives'
 import type { CustodyStats } from '@/types'
+import { InfoDot } from '@/components/shared/Tooltip'
 
 const PAGE_SIZE = 25
 
@@ -41,7 +52,7 @@ interface RecordRow {
 }
 
 function threatDots(level: number | null | undefined) {
-  if (level == null) return <span className="text-[10px] text-slate-600">unrated</span>
+  if (level == null) return <span className="text-[12px] text-slate-600">unrated</span>
   return (
     <div className="flex gap-0.5">
       {Array.from({ length: 5 }).map((_, i) => (
@@ -60,6 +71,7 @@ function threatDots(level: number | null | undefined) {
 }
 
 export default function CorrectionsPage() {
+  const confirm = useConfirm()
   const [records, setRecords] = useState<RecordRow[]>([])
   const [total, setTotal] = useState(0)
   const [page, setPage] = useState(1)
@@ -111,13 +123,22 @@ export default function CorrectionsPage() {
   function reload() { loadTable(); loadAside() }
 
   async function handleDownloadPdf(id: string) {
+    if (!await confirm({
+      title: 'Download this custody record as a PDF?',
+      message: 'A classified document leaves the system as a file on your device. You remain accountable for where it goes next.',
+      confirmLabel: 'Download',
+      tone: 'download',
+    })) return
+
     setDownloadingId(id)
     setPdfError(null)
     try {
       const r = await correctionsApi.get(id)
       await generateCustodyPdf(r.data as Record<string, unknown>)
+      notifySuccess('Custody record downloaded.')
     } catch (err) {
       setPdfError(apiErrorMessage(err, 'PDF generation failed'))
+      notifyError(err, 'PDF generation failed')
       setTimeout(() => setPdfError(null), 5000)
     } finally {
       setDownloadingId(null)
@@ -158,7 +179,12 @@ export default function CorrectionsPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">Corrections Records</h1>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            <InfoDot
+              side="bottom"
+              label="What this shows"
+              content="Every custody file the correctional service holds, including people already released. It is the history of the estate, not a list of who is inside today."
+            />
           </div>
           <p className="text-sm text-slate-400 mt-0.5">Full correctional record detail view</p>
         </div>
@@ -170,13 +196,17 @@ export default function CorrectionsPage() {
 
       {/* Stats — computed across every record, not the current page */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Records" value={stats?.total ?? '—'} icon={FileText} variant="default" sub="All corrections entries" />
-        <StatCard label="Pre-Trial" value={stats?.pre_trial ?? '—'} icon={Clock} variant="warn" sub="Awaiting judgment" />
-        <StatCard label="Sentenced" value={stats?.sentenced ?? '—'} icon={Users} variant="default" sub="Serving sentence" />
+        <StatCard label="Total Records" value={stats?.total ?? '—'} icon={FileText} variant="default" sub="All corrections entries"
+          description="Every custody file the correctional service holds, including people already released. It is the history, not the current population." />
+        <StatCard label="Pre-Trial" value={stats?.pre_trial ?? '—'} icon={Clock} variant="warn" sub="Awaiting judgment"
+          description="People held while their case is still before the court. No verdict has been reached, so in law they are not convicted of anything." />
+        <StatCard label="Sentenced" value={stats?.sentenced ?? '—'} icon={Users} variant="default" sub="Serving sentence"
+          description="People convicted by a court and serving the sentence it handed down." />
         <StatCard
           label="Avg Sentence"
           value={stats?.avg_sentence_years != null ? `${stats.avg_sentence_years} yrs` : '—'}
           icon={TrendingUp} variant="default" sub="Of sentenced records"
+          description="The average length of sentence across sentenced records only. People awaiting trial have no sentence and are left out of this average."
         />
       </div>
 
@@ -189,7 +219,7 @@ export default function CorrectionsPage() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search by name or IMS ref…"
+              placeholder="Search by name or file reference…"
               className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-rcs/50"
             />
           </div>
@@ -209,8 +239,8 @@ export default function CorrectionsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left min-w-[900px]">
             <thead>
-              <tr className="text-[10px] uppercase text-slate-500 border-b border-slate-800">
-                <th className="pb-2 pr-4 font-semibold">IMS Ref</th>
+              <tr className="text-[12px] uppercase text-slate-500 border-b border-slate-800">
+                <th className="pb-2 pr-4 font-semibold">File Ref</th>
                 <th className="pb-2 pr-4 font-semibold">Name</th>
                 <th className="pb-2 pr-4 font-semibold">Facility</th>
                 <th className="pb-2 pr-4 font-semibold">Cell</th>
@@ -256,7 +286,7 @@ export default function CorrectionsPage() {
                     </td>
                     <td className="py-2.5 pr-4">
                       <span className={clsx(
-                        'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
+                        'text-[12px] font-bold uppercase px-1.5 py-0.5 rounded',
                         STATUS_CLS[String(r.status ?? '')] ?? 'bg-slate-800 text-slate-400'
                       )}>
                         {String(r.status ?? '—').replace('_', ' ')}
@@ -279,7 +309,7 @@ export default function CorrectionsPage() {
                         <button
                           onClick={() => setSelectedId(r.id)}
                           title="View full record"
-                          className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition text-[10px] font-medium"
+                          className="flex items-center gap-1 px-2 py-1 rounded-md bg-slate-700 hover:bg-slate-600 text-slate-300 hover:text-white transition text-[12px] font-medium"
                         >
                           <Eye className="h-3 w-3" />
                           View
@@ -288,7 +318,7 @@ export default function CorrectionsPage() {
                           onClick={() => handleDownloadPdf(r.id)}
                           disabled={isDownloading}
                           title="Download PDF custody record"
-                          className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-900/60 hover:bg-amber-800 text-amber-300 hover:text-white transition text-[10px] font-medium disabled:opacity-50"
+                          className="flex items-center gap-1 px-2 py-1 rounded-md bg-amber-900/60 hover:bg-amber-800 text-amber-300 hover:text-white transition text-[12px] font-medium disabled:opacity-50"
                         >
                           {isDownloading
                             ? <Loader2 className="h-3 w-3 animate-spin" />
@@ -331,7 +361,7 @@ export default function CorrectionsPage() {
           <h2 className="text-sm font-semibold text-white mb-4">
             Upcoming Reviews (within {reviewWindow} days)
             {stats && stats.reviews_overdue > 0 && (
-              <span className="ml-2 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-950 text-red-400">
+              <span className="ml-2 text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-950 text-red-400">
                 {stats.reviews_overdue} overdue
               </span>
             )}
@@ -350,10 +380,10 @@ export default function CorrectionsPage() {
                 )}
               >
                 <p className="text-sm font-bold text-white">{r.full_name ?? 'Unknown'}</p>
-                <p className="text-[11px] text-slate-400 mt-0.5">{r.facility ?? '—'}</p>
+                <p className="text-[13px] text-slate-400 mt-0.5">{r.facility ?? '—'}</p>
                 <div className="flex items-center gap-2 mt-2">
                   <span className={clsx(
-                    'text-[10px] font-bold uppercase px-1.5 py-0.5 rounded',
+                    'text-[12px] font-bold uppercase px-1.5 py-0.5 rounded',
                     STATUS_CLS[String(r.status ?? '')] ?? 'bg-slate-800 text-slate-400'
                   )}>
                     {String(r.status ?? '—').replace('_', ' ')}
@@ -364,7 +394,7 @@ export default function CorrectionsPage() {
                   <span className={clsx('font-medium', daysUntil <= 7 ? 'text-amber-400' : 'text-slate-300')}>
                     {format(date, 'MMM dd, yyyy')}
                   </span>
-                  <span className={clsx('ml-2 text-[10px]', daysUntil <= 7 ? 'text-amber-500' : 'text-slate-500')}>
+                  <span className={clsx('ml-2 text-[12px]', daysUntil <= 7 ? 'text-amber-500' : 'text-slate-500')}>
                     ({daysUntil} days{daysUntil <= 7 ? ' ⚠' : ''})
                   </span>
                 </div>
@@ -384,14 +414,13 @@ export default function CorrectionsPage() {
         ) : (
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={stats.monthly} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-              <XAxis dataKey="month" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-              <Tooltip
-                contentStyle={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: 8, fontSize: 12 }}
-                labelStyle={{ color: '#e2e8f0' }}
+              <ChartGrid strokeDasharray="3 3" />
+              <ChartXAxis dataKey="month" tick={{ fontSize: 13 }} axisLine={false} tickLine={false} />
+              <ChartYAxis tick={{ fontSize: 13 }} axisLine={false} tickLine={false} allowDecimals={false} />
+              <ChartTooltip
+                contentStyle={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: 8, fontSize: 14 }}
               />
-              <Legend wrapperStyle={{ fontSize: 11, color: '#94a3b8' }} />
+              <ChartLegend wrapperStyle={{ fontSize: 13 }} />
               <Bar dataKey="intake" name="Intake" fill="#7c3aed" radius={[4, 4, 0, 0]} />
               <Bar dataKey="releases" name="Releases" fill="#0891b2" radius={[4, 4, 0, 0]} />
             </BarChart>

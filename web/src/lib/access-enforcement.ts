@@ -38,11 +38,10 @@ const LOCKDOWN_EXEMPT_ROLES = new Set<string>(LOCKDOWN_EXEMPT_ROLES_LIST)
 // Which service switch governs which API prefix. Anything unlisted is always
 // permitted — a switch must never silently gate a route nobody mapped.
 const SERVICE_ROUTE_PREFIXES: Array<{ service: string; prefixes: string[] }> = [
-  { service: 'agent_tracking',   prefixes: ['/api/v1/agent-tracking'] },
-  { service: 'commander_rescue', prefixes: ['/api/v1/commander-rescue'] },
-  { service: 'sos',              prefixes: ['/api/v1/alerts/sos'] },
+  // The 'agent_tracking' and 'sos' switches were removed with the subsystem in
+  // P08, and must stay removed here as well as in the Java mirror
+  // (AccessEnforcementService) — the two lists are the same rule twice.
   { service: 'intelligence',     prefixes: ['/api/v1/intelligence'] },
-  { service: 'camera_nodes',     prefixes: ['/api/v1/infrastructure/cameras'] },
   { service: 'interpol',         prefixes: ['/api/v1/interpol', '/api/v1/partners'] },
 ]
 

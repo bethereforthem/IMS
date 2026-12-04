@@ -2,22 +2,13 @@
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { DashboardShell, NavItem } from '@/components/shared/DashboardShell'
-import { LayoutDashboard, Radio, Users, AlertTriangle, Map, Activity, Crosshair, Brain, ScanLine } from 'lucide-react'
+import { DashboardShell } from '@/components/shared/DashboardShell'
+import { buildNav } from '@/lib/nav'
 
-const nav: NavItem[] = [
-  { label: 'Border Ops',      href: '/rdf',              icon: LayoutDashboard },
-  { label: 'Field Incidents', href: '/rdf/incidents',    icon: Crosshair },
-  { label: 'ID Verify',       href: '/rdf/verify',       icon: ScanLine },
-  { label: 'AI Intelligence', href: '/rdf/ai',           icon: Brain },
-  { label: 'Camera Nodes',    href: '/rdf/cameras',      icon: Radio },
-  { label: 'Border Suspects', href: '/rdf/suspects',     icon: Users },
-  { label: 'Alerts',          href: '/rdf/alerts',       icon: AlertTriangle },
-  { label: 'Border Map',      href: '/rdf/map',          icon: Map },
-  { label: 'Intel Events',    href: '/rdf/intelligence', icon: Activity },
-]
-
-const ALLOWED_ROLES = ['RDF_COMMANDER','RDF_BORDER_OFFICER']
+// The nav is built by lib/nav.ts for every institution, so this layout only has
+// to say who may be here and what the sidebar is called. See that file for why
+// the entries are identical across services.
+const ALLOWED_ROLES = ['RDF_COMMANDER', 'RDF_BORDER_OFFICER']
 
 export default function RDFLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
@@ -32,7 +23,9 @@ export default function RDFLayout({ children }: { children: React.ReactNode }) {
   if (loading || !user) return null
 
   return (
-    <DashboardShell nav={nav} institutionLabel="RDF — Defence Force Border">
+    <DashboardShell
+      nav={buildNav({ role: user.role, base: '/rdf' })}
+    >
       {children}
     </DashboardShell>
   )

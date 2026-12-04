@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import clsx from 'clsx'
 import type { CustodyEvent, CustodyEventType } from '@/types'
+import { Tooltip } from '@/components/shared/Tooltip'
 
 type EventTypeFilter = 'ALL' | CustodyEventType
 
@@ -113,7 +114,7 @@ export default function RcsEventsPage() {
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-xl font-bold text-white">Custody Events &amp; Activity</h1>
-            <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
+            <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-rcs text-white">RCS</span>
           </div>
           <p className="text-sm text-slate-400 mt-0.5">
             Intakes, releases, reviews, transfers and record actions from the custody database
@@ -137,11 +138,15 @@ export default function RcsEventsPage() {
 
       {/* Stats */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Events" value={overall?.total ?? '—'} icon={Activity} variant="default" sub="All custody activity" />
-        <StatCard label="Intakes" value={overall?.counts.INTAKE ?? '—'} icon={DoorOpen} variant="default" sub="Registered intakes" />
-        <StatCard label="Releases" value={overall?.counts.RELEASE ?? '—'} icon={Calendar} variant="default" sub="Actual and scheduled" />
+        <StatCard label="Total Events" value={overall?.total ?? '—'} icon={Activity} variant="default" sub="All custody activity"
+          description="Everything that has happened to anyone in custody — arrivals, releases, transfers and incidents. One person generates many events over a sentence." />
+        <StatCard label="Intakes" value={overall?.counts.INTAKE ?? '—'} icon={DoorOpen} variant="default" sub="Registered intakes"
+          description="Times somebody was admitted into a facility. A person readmitted after a transfer is counted again, so this is larger than the number of people." />
+        <StatCard label="Releases" value={overall?.counts.RELEASE ?? '—'} icon={Calendar} variant="default" sub="Actual and scheduled"
+          description="Releases that have happened and releases already booked for a future date. A scheduled release is not proof the person has left." />
         <StatCard label="Incidents" value={overall?.counts.INCIDENT ?? 0} icon={AlertOctagon}
-          variant={(overall?.counts.INCIDENT ?? 0) > 0 ? 'danger' : 'ok'} sub="Escapes and recaptures" />
+          variant={(overall?.counts.INCIDENT ?? 0) > 0 ? 'danger' : 'ok'} sub="Escapes and recaptures"
+          description="Serious events inside a facility — an escape, a recapture, a death or an assault. Anything above zero is expected to have a written report behind it." />
       </div>
 
       {/* Filters */}
@@ -152,7 +157,7 @@ export default function RcsEventsPage() {
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder="Search inmate, IMS ref or officer…"
+              placeholder="Search inmate, file reference or officer…"
               className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-rcs/50"
             />
           </div>
@@ -226,65 +231,66 @@ export default function RcsEventsPage() {
           const at = new Date(e.occurred_at)
           const valid = !isNaN(at.getTime())
           return (
-            <div
-              key={e.id}
-              className={clsx(
-                'rounded-xl border p-5 transition-colors',
-                isIncident
-                  ? 'border-red-700/60 bg-red-950/15 hover:bg-red-950/20'
-                  : 'border-slate-800 bg-slate-900 hover:bg-slate-800/50'
-              )}
-            >
-              <div className="flex items-start gap-4">
-                <div className="mt-1 shrink-0">
-                  <div className={clsx('h-3 w-3 rounded-full', TYPE_DOT[e.event_type], isIncident && 'animate-pulse')} />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', TYPE_BADGE[e.event_type])}>
-                      {e.event_type.replace('_', ' ')}
-                    </span>
-                    <span className={clsx('text-[10px] font-bold uppercase px-1.5 py-0.5 rounded', STATUS_BADGE[e.status])}>
-                      {e.status}
-                    </span>
-                    {isIncident && (
-                      <span className="text-[10px] font-bold text-red-400 animate-pulse">⚠ SECURITY INCIDENT</span>
-                    )}
+            <Tooltip key={e.id} content="One thing that happened to somebody in custody — an arrival, a release, a transfer or an incident. Events are the history of a custody record, so one person appears here many times.">
+              <div
+                className={clsx(
+                  'rounded-xl border p-5 transition-colors',
+                  isIncident
+                    ? 'border-red-700/60 bg-red-950/15 hover:bg-red-950/20'
+                    : 'border-slate-800 bg-slate-900 hover:bg-slate-800/50'
+                )}
+              >
+                <div className="flex items-start gap-4">
+                  <div className="mt-1 shrink-0">
+                    <div className={clsx('h-3 w-3 rounded-full', TYPE_DOT[e.event_type], isIncident && 'animate-pulse')} />
                   </div>
 
-                  <p className="text-sm font-bold text-white mt-1.5">{e.inmate_name ?? 'Record no longer linked'}</p>
-                  {e.ims_reference && (
-                    <p className="text-[11px] font-mono text-rcs mt-0.5">{e.ims_reference}</p>
-                  )}
-
-                  <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1.5 text-xs text-slate-400">
-                    <span>{e.description}</span>
-                    {e.facility && <span><span className="text-slate-500">Facility:</span> {e.facility}</span>}
-                    {e.cell_block && <span><span className="text-slate-500">Cell:</span> {e.cell_block}</span>}
-                    {e.custody_status && (
-                      <span><span className="text-slate-500">Status:</span> {e.custody_status.replace('_', ' ')}</span>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-[10px] text-slate-500">
-                    {e.officer_name && (
-                      <span className="flex items-center gap-1">
-                        <User className="h-3 w-3" />
-                        {e.officer_name}
-                        {e.officer_badge && ` · ${e.officer_badge}`}
-                        {e.officer_institution && ` · ${e.officer_institution}`}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', TYPE_BADGE[e.event_type])}>
+                        {e.event_type.replace('_', ' ')}
                       </span>
-                    )}
-                    {valid && (
-                      <span title={at.toISOString()}>
-                        {format(at, 'dd MMM yyyy HH:mm')} · {formatDistanceToNow(at, { addSuffix: true })}
+                      <span className={clsx('text-[12px] font-bold uppercase px-1.5 py-0.5 rounded', STATUS_BADGE[e.status])}>
+                        {e.status}
                       </span>
+                      {isIncident && (
+                        <span className="text-[12px] font-bold text-red-400 animate-pulse">⚠ SECURITY INCIDENT</span>
+                      )}
+                    </div>
+
+                    <p className="text-sm font-bold text-white mt-1.5">{e.inmate_name ?? 'Record no longer linked'}</p>
+                    {e.ims_reference && (
+                      <p className="text-[13px] font-mono text-rcs mt-0.5">{e.ims_reference}</p>
                     )}
+
+                    <div className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1.5 text-xs text-slate-400">
+                      <span>{e.description}</span>
+                      {e.facility && <span><span className="text-slate-500">Facility:</span> {e.facility}</span>}
+                      {e.cell_block && <span><span className="text-slate-500">Cell:</span> {e.cell_block}</span>}
+                      {e.custody_status && (
+                        <span><span className="text-slate-500">Status:</span> {e.custody_status.replace('_', ' ')}</span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2 text-[12px] text-slate-500">
+                      {e.officer_name && (
+                        <span className="flex items-center gap-1">
+                          <User className="h-3 w-3" />
+                          {e.officer_name}
+                          {e.officer_badge && ` · ${e.officer_badge}`}
+                          {e.officer_institution && ` · ${e.officer_institution}`}
+                        </span>
+                      )}
+                      {valid && (
+                        <span title={at.toISOString()}>
+                          {format(at, 'dd MMM yyyy HH:mm')} · {formatDistanceToNow(at, { addSuffix: true })}
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            </Tooltip>
           )
         })}
       </div>
@@ -317,7 +323,7 @@ export default function RcsEventsPage() {
           <h2 className="text-sm font-semibold text-white">RFID Gate Monitoring</h2>
         </div>
         <div className="flex flex-wrap gap-3">
-          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-950 text-amber-400">
+          <span className="text-[12px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-950 text-amber-400">
             HARDWARE INTEGRATION PENDING
           </span>
           <span className="text-xs text-slate-400">

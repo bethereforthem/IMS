@@ -3,6 +3,8 @@
 import { ShieldCheck, ShieldAlert, AlertTriangle, Clock, User, FileText, Globe, CalendarDays } from 'lucide-react'
 import type { BorderVerifyResult } from '@/lib/api'
 import { format, isAfter } from 'date-fns'
+import { Tooltip } from '@/components/shared/Tooltip'
+import { SUSPECT_STATUS, THREAT_LEVEL, useGlossary } from '@/lib/glossary'
 
 interface VerificationResultProps {
   result: BorderVerifyResult
@@ -11,9 +13,9 @@ interface VerificationResultProps {
 
 const STATUS_CONFIG = {
   CLEAN:         { bg: '#052e16', border: '#22c55e44', color: '#22c55e', icon: ShieldCheck,  label: 'CLEARED — No Records Found' },
-  FLAGGED:       { bg: '#450a0a', border: '#ef444466', color: '#ef4444', icon: ShieldAlert,  label: 'FLAGGED — Matches Found in IMS' },
+  FLAGGED:       { bg: '#450a0a', border: '#ef444466', color: '#ef4444', icon: ShieldAlert,  label: 'FLAGGED — Matches Found in Sentinel' },
   EXPIRED_DOC:   { bg: '#431407', border: '#f9731666', color: '#f97316', icon: Clock,        label: 'EXPIRED DOCUMENT' },
-  SCAN_FAILED:   { bg: '#1e293b', border: '#64748b66', color: '#94a3b8', icon: AlertTriangle, label: 'SCAN FAILED — Manual Review Required' },
+  SCAN_FAILED:   { bg: 'rgb(var(--c-slate-800))', border: 'rgb(var(--c-slate-500) / 0.4)', color: 'rgb(var(--c-slate-400))', icon: AlertTriangle, label: 'SCAN FAILED — Manual Review Required' },
   MANUAL_REVIEW: { bg: '#1e1b4b', border: '#6366f166', color: '#a5b4fc', icon: AlertTriangle, label: 'MANUAL REVIEW REQUIRED' },
   DETAINED:      { bg: '#450a0a', border: '#ef444466', color: '#ef4444', icon: ShieldAlert,  label: 'DETAINED' },
   CLEARED:       { bg: '#052e16', border: '#22c55e44', color: '#22c55e', icon: ShieldCheck,  label: 'CLEARED' },
@@ -22,9 +24,10 @@ const STATUS_CONFIG = {
 const RISK_COLOR = { LOW: '#22c55e', MEDIUM: '#f59e0b', HIGH: '#f97316', CRITICAL: '#ef4444' }
 
 export default function VerificationResult({ result, onDismiss }: VerificationResultProps) {
+  const describe = useGlossary()
   const cfg = STATUS_CONFIG[result.verification_status] ?? STATUS_CONFIG.MANUAL_REVIEW
   const Icon = cfg.icon
-  const riskColor = RISK_COLOR[result.risk_level] ?? '#94a3b8'
+  const riskColor = RISK_COLOR[result.risk_level] ?? 'rgb(var(--c-slate-400))'
   const isFlagged = ['FLAGGED','DETAINED'].includes(result.verification_status)
 
   return (
@@ -47,7 +50,7 @@ export default function VerificationResult({ result, onDismiss }: VerificationRe
         </span>
         <span style={{
           background: 'rgba(0,0,0,0.25)', color: '#fff',
-          fontSize: '11px', fontWeight: 800, padding: '3px 10px',
+          fontSize: '13px', fontWeight: 800, padding: '3px 10px',
           borderRadius: '20px', letterSpacing: '0.5px',
         }}>
           {result.risk_level}
@@ -75,15 +78,17 @@ export default function VerificationResult({ result, onDismiss }: VerificationRe
 
         {/* Suspect details */}
         {result.suspect && (
-          <div style={{ background: '#0f172a', border: '1px solid #ef444444', borderRadius: '10px', padding: '14px 16px' }}>
-            <div style={{ fontSize: '10px', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <User style={{ width: 12, height: 12 }} /> IMS Record
+          <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid #ef444444', borderRadius: '10px', padding: '14px 16px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, color: '#ef4444', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <User style={{ width: 12, height: 12 }} /> Sentinel Record
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
               <DetailRow label="Name"        value={[result.suspect.first_name, result.suspect.last_name].filter(Boolean).join(' ')} />
               <DetailRow label="IMS Ref"     value={result.suspect.ims_reference} />
-              <DetailRow label="Status"      value={result.suspect.status} />
-              <DetailRow label="Threat"      value={`${result.suspect.threat_level}/5`} />
+              <DetailRow label="Status"      value={result.suspect.status}
+                         hint={describe(SUSPECT_STATUS, result.suspect.status)} />
+              <DetailRow label="Threat"      value={`${result.suspect.threat_level}/5`}
+                         hint={describe(THREAT_LEVEL, result.suspect.threat_level)} />
               {result.suspect.date_of_birth && (
                 <DetailRow label="DOB" value={format(new Date(result.suspect.date_of_birth), 'dd MMM yyyy')} />
               )}
@@ -93,15 +98,15 @@ export default function VerificationResult({ result, onDismiss }: VerificationRe
             </div>
 
             {result.suspect.active_warrants.length > 0 && (
-              <div style={{ marginTop: '10px', borderTop: '1px solid #1e293b', paddingTop: '10px' }}>
-                <div style={{ fontSize: '10px', fontWeight: 800, color: '#f97316', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+              <div style={{ marginTop: '10px', borderTop: '1px solid rgb(var(--c-slate-800))', paddingTop: '10px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 800, color: '#f97316', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
                   Active Warrants ({result.suspect.active_warrants.length})
                 </div>
                 {result.suspect.active_warrants.map(w => (
-                  <div key={w.id} style={{ background: '#1e293b', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px', fontSize: '12px', color: '#cbd5e1' }}>
+                  <div key={w.id} style={{ background: 'rgb(var(--c-slate-800))', borderRadius: '6px', padding: '8px 10px', marginBottom: '6px', fontSize: '14px', color: 'rgb(var(--c-slate-300))' }}>
                     <div style={{ fontWeight: 700, color: '#f97316' }}>{w.warrant_type}</div>
                     <div>{w.charges}</div>
-                    <div style={{ fontSize: '10px', color: '#64748b', marginTop: '2px' }}>
+                    <div style={{ fontSize: '12px', color: 'rgb(var(--c-slate-500))', marginTop: '2px' }}>
                       Issued: {format(new Date(w.issued_at), 'dd MMM yyyy')}
                     </div>
                   </div>
@@ -123,7 +128,7 @@ export default function VerificationResult({ result, onDismiss }: VerificationRe
 
         {/* Instruction for flagged */}
         {isFlagged && (
-          <div style={{ background: '#450a0a', border: '1px solid #ef444433', borderRadius: '8px', padding: '12px 14px', fontSize: '13px', color: '#fca5a5', lineHeight: 1.6 }}>
+          <div style={{ background: '#450a0a', border: '1px solid #ef444433', borderRadius: '8px', padding: '12px 14px', fontSize: '15px', color: '#fca5a5', lineHeight: 1.6 }}>
             ⚠️ <strong>Action required:</strong> Detain the individual, do not allow crossing. An alert has been sent to command. Wait for further instructions.
           </div>
         )}
@@ -131,9 +136,9 @@ export default function VerificationResult({ result, onDismiss }: VerificationRe
         <button
           onClick={onDismiss}
           style={{
-            background: isFlagged ? '#ef4444' : '#1e293b',
+            background: isFlagged ? '#ef4444' : 'rgb(var(--c-slate-800))',
             color: '#fff', border: 'none', borderRadius: '8px',
-            padding: '10px', fontWeight: 700, fontSize: '13px', cursor: 'pointer',
+            padding: '10px', fontWeight: 700, fontSize: '15px', cursor: 'pointer',
           }}
         >
           {isFlagged ? 'Acknowledged — Proceed with Detention' : 'New Verification'}
@@ -154,29 +159,34 @@ function Flag({ label, color }: { label: string; color: string }) {
   return (
     <span style={{
       background: color + '22', color, border: `1px solid ${color}55`,
-      fontSize: '10px', fontWeight: 900, padding: '3px 10px',
+      fontSize: '12px', fontWeight: 900, padding: '3px 10px',
       borderRadius: '4px', letterSpacing: '0.5px',
     }}>{label}</span>
   )
 }
 
-function DetailRow({ label, value }: { label: string; value: string | null | undefined }) {
+function DetailRow({ label, value, hint }: {
+  label: string; value: string | null | undefined
+  /** Explanation of the value, for the rows that show a raw status code. */
+  hint?: string | null
+}) {
   if (!value) return null
-  return (
+  const row = (
     <div>
-      <div style={{ fontSize: '9px', color: '#64748b', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
-      <div style={{ fontSize: '13px', color: '#f1f5f9', fontWeight: 600 }}>{value}</div>
+      <div style={{ fontSize: '11px', color: 'rgb(var(--c-slate-500))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
+      <div style={{ fontSize: '15px', color: 'rgb(var(--c-slate-100))', fontWeight: 600 }}>{value}</div>
     </div>
   )
+  return hint ? <Tooltip content={hint}>{row}</Tooltip> : row
 }
 
-function InfoCard({ icon, label, value, color = '#64748b' }: { icon: React.ReactNode; label: string; value: string; color?: string }) {
+function InfoCard({ icon, label, value, color = 'rgb(var(--c-slate-500))' }: { icon: React.ReactNode; label: string; value: string; color?: string }) {
   return (
-    <div style={{ background: '#0f172a', border: '1px solid #1e293b', borderRadius: '7px', padding: '8px 10px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color, marginBottom: '2px', fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+    <div style={{ background: 'rgb(var(--c-slate-900))', border: '1px solid rgb(var(--c-slate-800))', borderRadius: '7px', padding: '8px 10px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color, marginBottom: '2px', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
         {icon} {label}
       </div>
-      <div style={{ fontSize: '12px', color: '#94a3b8', fontFamily: 'monospace' }}>{value}</div>
+      <div style={{ fontSize: '14px', color: 'rgb(var(--c-slate-400))', fontFamily: 'monospace' }}>{value}</div>
     </div>
   )
 }

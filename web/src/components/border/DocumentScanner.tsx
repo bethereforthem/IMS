@@ -3,6 +3,7 @@
 import { useRef, useState, useCallback } from 'react'
 import { runOcr, extractDocumentData, type DocType, type ExtractedDocument } from '@/lib/documentOcr'
 import { Upload, Camera, Loader2, ScanLine, X, CheckCircle2, AlertCircle } from 'lucide-react'
+import { AsyncButton } from '@/components/shared/AsyncButton'
 
 interface DocumentScannerProps {
   onExtracted: (doc: ExtractedDocument) => void
@@ -103,7 +104,7 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
 
       {/* Doc type selector */}
       <div>
-        <label style={{ display: 'block', fontSize: '11px', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
+        <label style={{ display: 'block', fontSize: '13px', fontWeight: 700, color: 'rgb(var(--c-slate-500))', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px' }}>
           Document Type
         </label>
         <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
@@ -115,10 +116,10 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
               style={{
                 padding: '5px 12px',
                 borderRadius: '6px',
-                border: docType === t ? 'none' : '1px solid #334155',
+                border: docType === t ? 'none' : '1px solid rgb(var(--c-slate-700))',
                 background: docType === t ? '#6366f1' : 'transparent',
-                color: docType === t ? '#fff' : '#94a3b8',
-                fontSize: '11px', fontWeight: docType === t ? 700 : 400,
+                color: docType === t ? '#fff' : 'rgb(var(--c-slate-400))',
+                fontSize: '13px', fontWeight: docType === t ? 700 : 400,
                 cursor: 'pointer',
               }}
             >
@@ -137,15 +138,19 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
             <div style={{ width: '85%', height: '55%', border: '2px dashed rgba(99,102,241,0.8)', borderRadius: '8px' }} />
           </div>
           <div style={{ position: 'absolute', bottom: '12px', left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: '10px' }}>
-            <button
+            {/* Capture runs OCR in the browser and can take several seconds on
+                a field device. Without this the operator captures the same frame
+                three times while the first one is still being read. */}
+            <AsyncButton
               onClick={captureFrame}
-              style={{ background: '#6366f1', color: '#fff', border: 'none', borderRadius: '50px', padding: '10px 24px', fontWeight: 700, fontSize: '13px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              busyLabel="Reading the document…"
+              style={{ background: '#6366f1', color: '#fff', border: 'none', borderRadius: '50px', padding: '10px 24px', fontWeight: 700, fontSize: '15px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
             >
               <ScanLine style={{ width: 16, height: 16 }} /> Capture
-            </button>
+            </AsyncButton>
             <button
               onClick={stopCamera}
-              style={{ background: '#1e293b', color: '#94a3b8', border: '1px solid #334155', borderRadius: '50px', padding: '10px 18px', fontWeight: 600, fontSize: '12px', cursor: 'pointer' }}
+              style={{ background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-400))', border: '1px solid rgb(var(--c-slate-700))', borderRadius: '50px', padding: '10px 18px', fontWeight: 600, fontSize: '14px', cursor: 'pointer' }}
             >
               Cancel
             </button>
@@ -155,7 +160,7 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
 
       {/* Preview */}
       {preview && !cameraOn && (
-        <div style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: '1px solid #1e293b' }}>
+        <div style={{ position: 'relative', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgb(var(--c-slate-800))' }}>
           <img src={preview} alt="Document preview" style={{ width: '100%', maxHeight: '220px', objectFit: 'contain', background: '#000' }} />
           <button
             onClick={reset}
@@ -171,9 +176,9 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
         <div style={{ background: '#1e1b4b', border: '1px solid #6366f133', borderRadius: '8px', padding: '12px 16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
             <Loader2 style={{ width: 15, height: 15, color: '#a5b4fc', animation: 'spin 1s linear infinite' }} />
-            <span style={{ fontSize: '12px', color: '#c7d2fe', fontWeight: 600 }}>Running OCR… {ocrPct}%</span>
+            <span style={{ fontSize: '14px', color: '#c7d2fe', fontWeight: 600 }}>Running OCR… {ocrPct}%</span>
           </div>
-          <div style={{ height: '4px', background: '#334155', borderRadius: '2px', overflow: 'hidden' }}>
+          <div style={{ height: '4px', background: 'rgb(var(--c-slate-700))', borderRadius: '2px', overflow: 'hidden' }}>
             <div style={{ width: `${ocrPct}%`, height: '100%', background: '#6366f1', transition: 'width 0.2s' }} />
           </div>
         </div>
@@ -183,8 +188,8 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
       {ocrState === 'done' && (
         <div style={{ background: '#052e16', border: '1px solid #22c55e44', borderRadius: '8px', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <CheckCircle2 style={{ width: 15, height: 15, color: '#22c55e' }} />
-          <span style={{ fontSize: '12px', color: '#6ee7b7', fontWeight: 600 }}>OCR complete — review extracted data below</span>
-          <button onClick={reset} style={{ marginLeft: 'auto', fontSize: '11px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>Rescan</button>
+          <span style={{ fontSize: '14px', color: '#6ee7b7', fontWeight: 600 }}>OCR complete — review extracted data below</span>
+          <button onClick={reset} style={{ marginLeft: 'auto', fontSize: '13px', color: 'rgb(var(--c-slate-400))', background: 'none', border: 'none', cursor: 'pointer' }}>Rescan</button>
         </div>
       )}
 
@@ -192,8 +197,8 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
       {ocrState === 'error' && (
         <div style={{ background: '#450a0a', border: '1px solid #ef444433', borderRadius: '8px', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <AlertCircle style={{ width: 15, height: 15, color: '#ef4444' }} />
-          <span style={{ fontSize: '12px', color: '#fca5a5', fontWeight: 600 }}>OCR failed — enter details manually below</span>
-          <button onClick={reset} style={{ marginLeft: 'auto', fontSize: '11px', color: '#94a3b8', background: 'none', border: 'none', cursor: 'pointer' }}>Retry</button>
+          <span style={{ fontSize: '14px', color: '#fca5a5', fontWeight: 600 }}>OCR failed — enter details manually below</span>
+          <button onClick={reset} style={{ marginLeft: 'auto', fontSize: '13px', color: 'rgb(var(--c-slate-400))', background: 'none', border: 'none', cursor: 'pointer' }}>Retry</button>
         </div>
       )}
 
@@ -205,27 +210,27 @@ export default function DocumentScanner({ onExtracted, onError, disabled }: Docu
             disabled={disabled}
             style={{
               flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-              background: '#1e293b', color: '#94a3b8', border: '1px dashed #475569',
-              borderRadius: '8px', padding: '12px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+              background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-400))', border: '1px dashed rgb(var(--c-slate-600))',
+              borderRadius: '8px', padding: '12px', fontSize: '15px', fontWeight: 600, cursor: 'pointer',
               opacity: disabled ? 0.5 : 1,
             }}
           >
             <Upload style={{ width: 16, height: 16 }} />
             Upload Image
           </button>
-          <button
+          <AsyncButton busyLabel="Starting the camera…"
             onClick={startCamera}
             disabled={disabled}
             style={{
               flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '7px',
-              background: '#1e293b', color: '#94a3b8', border: '1px dashed #475569',
-              borderRadius: '8px', padding: '12px', fontSize: '13px', fontWeight: 600, cursor: 'pointer',
+              background: 'rgb(var(--c-slate-800))', color: 'rgb(var(--c-slate-400))', border: '1px dashed rgb(var(--c-slate-600))',
+              borderRadius: '8px', padding: '12px', fontSize: '15px', fontWeight: 600, cursor: 'pointer',
               opacity: disabled ? 0.5 : 1,
             }}
           >
             <Camera style={{ width: 16, height: 16 }} />
             Use Camera
-          </button>
+          </AsyncButton>
         </div>
       )}
 

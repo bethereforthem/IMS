@@ -8,8 +8,14 @@
 ## Login Credentials
 
 All sample accounts share:
-- **Password**: `IMS@Sample2026!`
+- **Password**: `Admin@IMS2026!`
 - **TOTP secret** (base32): `JBSWY3DPEHPK3PXP`
+
+> The seed files below still contain the original `IMS@Sample2026!` hash, but
+> `database/quick_fix_login.sql` has since been run against the live Supabase
+> project and reset **every** `users.password_hash` to `Admin@IMS2026!`. Re-running
+> the seeds would put `IMS@Sample2026!` back; run `node web/scripts/diagnose-login.js`
+> if a badge is rejected and you need to know which password an account actually has.
 - Add to any authenticator app (Google / Microsoft Authenticator) to generate valid TOTP codes.
 
 ---

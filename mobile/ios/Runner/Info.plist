@@ -6,8 +6,25 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<!-- Keep in step with kSystemName in lib/core/branding.dart. -->
 	<key>CFBundleDisplayName</key>
-	<string>Ims Mobile</string>
+	<string>Sentinel</string>
+
+	<!-- Permission strings. iOS terminates the app if a capability is used
+	     without one, so these are not optional. Each says what the data is FOR:
+	     an officer reading a generic "this app needs your camera" has no basis
+	     to decide, and a refusal here disables a checkpoint capability. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Sentinel uses the camera to read national ID cards and passports, and to capture a face for comparison against the register. Images are processed on this device.</string>
+
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Sentinel records where an identity check or field report was made, so that sightings and reports can be acted on. Location is never collected in the background.</string>
+
+	<key>NSFaceIDUsageDescription</key>
+	<string>Sentinel can use Face ID to unlock your signed-in session on this device.</string>
+
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Sentinel can attach a photograph to a field report.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -53,18 +70,17 @@
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>
 	<string>Main</string>
+	<!-- Portrait only, matching the Android manifest and the SystemChrome lock in
+	     main(). Every capture screen frames a document or a face against a fixed
+	     guide, and a guide that rotates is one nobody can aim with. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 </dict>
 </plist>
