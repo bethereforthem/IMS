@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, Users, Crosshair, Network, Bell, Briefcase, FileText,
   ScanLine, Building2, Gavel, Route, UserX, ClipboardList, Map, Search,
-  ShieldCheck, Users2, Globe,
+  ShieldCheck, Users2, Globe, Flag,
 } from 'lucide-react'
 import { hasPermission } from '@/lib/rbac'
 import type { NavItem } from '@/components/shared/DashboardShell'
@@ -59,6 +59,8 @@ const SPINE: Spec[] = [
   { labelKey: 'nav.suspects',        path: '/suspects',    icon: Users,    permission: 'suspects:read' },
   { labelKey: 'nav.fieldIncidents', path: '/incidents',   icon: Crosshair, permission: 'field_reports:read' },
   { labelKey: 'nav.crimeMapping',   path: '/intel',       icon: Network,  permission: 'intelligence:search', absolute: true },
+  // Operations planning map — shared across institutions like Crime Mapping, so absolute.
+  { labelKey: 'nav.operations',     path: '/operations',  icon: Flag,     permission: 'ops:read', absolute: true },
   { labelKey: 'nav.alerts',          path: '/alerts',      icon: Bell,     permission: 'alerts:read' },
 ]
 

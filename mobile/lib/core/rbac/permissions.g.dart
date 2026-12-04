@@ -12,6 +12,9 @@
 /// Permission sets per role, mirroring the backend matrix verbatim.
 const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   'NISS_DIRECTOR': <String>{
+    'ops:read',
+    'ops:plan',
+    'ops:approve',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -47,9 +50,12 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'community_threat:read',
     'person_media:read',
     'person_media:write',
+    'admin:users:own_institution',
   },
 
   'NISS_OFFICER': <String>{
+    'ops:read',
+    'ops:plan',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -82,6 +88,9 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RNP_COMMANDER': <String>{
+    'ops:read',
+    'ops:plan',
+    'ops:approve',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -112,9 +121,12 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'community_threat:write',
     'person_media:read',
     'person_media:write',
+    'admin:users:own_institution',
   },
 
   'RNP_DETECTIVE': <String>{
+    'ops:read',
+    'ops:plan',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -144,6 +156,7 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RNP_PATROL': <String>{
+    'ops:read',
     'suspects:read',
     'nid:scan',
     'watchlist:read',
@@ -155,6 +168,8 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RIB_INVESTIGATOR': <String>{
+    'ops:read',
+    'ops:plan',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -183,9 +198,11 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'community_threat:write',
     'person_media:read',
     'person_media:write',
+    'admin:users:own_institution',
   },
 
   'RIB_ANALYST': <String>{
+    'ops:read',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -204,6 +221,9 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RDF_COMMANDER': <String>{
+    'ops:read',
+    'ops:plan',
+    'ops:approve',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -226,9 +246,11 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'transit:read',
     'person_media:read',
     'person_media:write',
+    'admin:users:own_institution',
   },
 
   'RDF_BORDER_OFFICER': <String>{
+    'ops:read',
     'suspects:read',
     'nid:scan',
     'watchlist:read',
@@ -242,6 +264,9 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RCS_SUPERINTENDENT': <String>{
+    'ops:read',
+    'ops:plan',
+    'ops:approve',
     'intelligence:search',
     'intelligence:report',
     'suspects:read',
@@ -259,6 +284,7 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'desertion:write',
     'person_media:read',
     'person_media:write',
+    'admin:users:own_institution',
   },
 
   'INTERPOL_OFFICER': <String>{
@@ -281,6 +307,7 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
   },
 
   'RCS_OFFICER': <String>{
+    'ops:read',
     'suspects:read',
     'corrections:read',
     'corrections:write',
@@ -316,6 +343,7 @@ const Map<String, Set<String>> kPermissions = <String, Set<String>>{
     'admin:read',
     'admin:write',
     'admin:users',
+    'admin:backup',
     'admin:controls',
     'admin:security',
     'admin:analytics',

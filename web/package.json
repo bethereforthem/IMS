@@ -30,11 +30,15 @@
     "ml:verify:live": "node scripts/verify-ml-pipeline.js --live",
     "admin:verify": "node scripts/verify-admin-console.js",
     "delegation:verify": "node scripts/verify-account-delegation.js",
-    "desertions:verify": "node scripts/verify-desertions.js && node scripts/verify-desertion-write.js"
+    "desertions:verify": "node scripts/verify-desertions.js && node scripts/verify-desertion-write.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.110.0",
+    "@geoman-io/leaflet-geoman-free": "^2.20.8",
     "@supabase/supabase-js": "^2.45.0",
+    "@turf/turf": "^7.5.1",
     "axios": "^1.7.7",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
@@ -44,9 +48,12 @@
     "js-cookie": "^3.0.5",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.447.0",
+    "mgrs": "^2.2.0",
+    "milsymbol": "^3.0.6",
     "next": "^16.2.9",
     "nodemailer": "^9.0.3",
     "pdfmake": "^0.3.11",
+    "proj4": "^2.23.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-hot-toast": "^2.4.1",
@@ -62,6 +69,7 @@
     "@types/leaflet": "^1.9.12",
     "@types/node": "^22.5.4",
     "@types/nodemailer": "^6.4.16",
+    "@types/proj4": "^2.5.6",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "autoprefixer": "^10.4.20",
@@ -69,6 +77,8 @@
     "eslint-config-next": "^16.2.9",
     "pg": "^8.23.0",
     "postcss": "^8.4.47",
-    "tailwindcss": "^3.4.11"
+    "tailwindcss": "^3.4.11",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }

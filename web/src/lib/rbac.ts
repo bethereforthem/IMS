@@ -17,6 +17,8 @@ export interface AuthPayload {
 // ---------------------------------------------------------------------------
 export const PERMISSIONS: Record<string, Set<string>> = {
   NISS_DIRECTOR: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
     'suspects:read', 'suspects:write', 'suspects:classify',
     'suspects:amend:approve',
@@ -47,6 +49,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   NISS_OFFICER: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
     'suspects:read', 'suspects:write',
     'cases:read', 'cases:write',
@@ -69,6 +73,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RNP_COMMANDER: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
     'suspects:read', 'suspects:write',
     'suspects:amend:approve',
@@ -98,6 +104,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RNP_DETECTIVE: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
     'suspects:read', 'suspects:write',
     'cases:read', 'cases:write',
@@ -119,6 +127,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RNP_PATROL: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read',
     'suspects:read',
     'nid:scan',
     'watchlist:read',
@@ -136,6 +146,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RIB_INVESTIGATOR: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
     'suspects:read', 'suspects:write',
     'suspects:amend:approve',
@@ -164,6 +176,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RIB_ANALYST: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read',
     'intelligence:search', 'intelligence:report',
     'suspects:read',
     'cases:read',
@@ -186,6 +200,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RDF_COMMANDER: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
     'suspects:read',
     'suspects:amend:approve',
@@ -211,6 +227,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RDF_BORDER_OFFICER: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read',
     'suspects:read',
     'nid:scan',
     'watchlist:read',
@@ -223,6 +241,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RCS_SUPERINTENDENT: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
     'suspects:read',
     'suspects:amend:approve',
@@ -244,6 +264,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RCS_OFFICER: new Set([
+    // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
+    'ops:read',
     'suspects:read',
     'corrections:read', 'corrections:write',
     'nid:scan',

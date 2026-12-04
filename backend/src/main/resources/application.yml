@@ -131,6 +131,10 @@ ims:
   cors:
     # Mobile clients only. The web app is same-origin via the Next.js rewrite.
     allowed-origins: ${IMS_CORS_ORIGINS:}
+  operations:
+    # Two-person rule for operation plans: whoever submits a plan cannot approve or
+    # return it. Set IMS_OPS_SELF_APPROVAL=true only on a single-user test install.
+    allow-self-approval: ${IMS_OPS_SELF_APPROVAL:false}
   geo:
     nominatim-url: https://nominatim.openstreetmap.org
     osrm-url: https://router.project-osrm.org

@@ -77,6 +77,11 @@ const ALLOWED_SAME = new Set([
   'clearance.secret', 'status.pending', 'nav.securityIds', 'header.notifications',
   'header.profile', 'nav.approvals', 'action.search', 'nav.suspects',
   'dashboard.colAction', 'nav.alerts', 'action.apply',
+  // Operations map: words French spells exactly as English does.
+  'ops.col.type', 'ops.col.classification', 'ops.create.classification', 'ops.prop.classification',
+  'ops.create.phasesPreview', 'ops.prop.phase', 'ops.phase.label', 'ops.phase.defaultName', 'ops.tplphase.phase1',
+  'ops.tool.rectangle', 'ops.kind.rectangle', 'ops.echelon.SECTION', 'ops.prop.affiliation', 'ops.prop.notes',
+  'ops.base.satellite', 'ops.aff.HOSTILE',
 ])
 for (const [name, dict] of [['Kinyarwanda', rw], ['French', fr]]) {
   const same = enKeys.filter(k => dict[k] === en[k] && !ALLOWED_SAME.has(k)

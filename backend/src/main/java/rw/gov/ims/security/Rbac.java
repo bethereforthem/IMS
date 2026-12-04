@@ -29,6 +29,8 @@ public final class Rbac {
         Map<String, Set<String>> m = new LinkedHashMap<>();
 
         m.put("NISS_DIRECTOR", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
                 "suspects:read", "suspects:write", "suspects:classify",
                 "suspects:amend:approve",
@@ -58,6 +60,8 @@ public final class Rbac {
                 "admin:users:own_institution"));
 
         m.put("NISS_OFFICER", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
                 "suspects:read", "suspects:write",
                 "cases:read", "cases:write",
@@ -79,6 +83,8 @@ public final class Rbac {
                 "person_media:read", "person_media:write"));
 
         m.put("RNP_COMMANDER", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
                 "suspects:read", "suspects:write",
                 "suspects:amend:approve",
@@ -107,6 +113,8 @@ public final class Rbac {
                 "admin:users:own_institution"));
 
         m.put("RNP_DETECTIVE", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
                 "suspects:read", "suspects:write",
                 "cases:read", "cases:write",
@@ -131,6 +139,8 @@ public final class Rbac {
         // registry person, which needs suspects:write — a write permission here without
         // it would half-work. Whether patrol should record transits is a P04 decision.
         m.put("RNP_PATROL", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read",
                 "suspects:read",
                 "nid:scan",
                 "watchlist:read",
@@ -143,6 +153,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RIB_INVESTIGATOR", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
                 "suspects:read", "suspects:write",
                 "suspects:amend:approve",
@@ -172,6 +184,8 @@ public final class Rbac {
         // The RIB Analysis Unit menu offers an AI Intelligence page; this was the only
         // institution role without the permission behind it, so the page 403'd on load.
         m.put("RIB_ANALYST", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read",
                 "intelligence:search", "intelligence:report",
                 "suspects:read",
                 "cases:read",
@@ -188,6 +202,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RDF_COMMANDER", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
                 "suspects:read",
                 "suspects:amend:approve",
@@ -212,6 +228,8 @@ public final class Rbac {
                 "admin:users:own_institution"));
 
         m.put("RDF_BORDER_OFFICER", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read",
                 "suspects:read",
                 "nid:scan",
                 "watchlist:read",
@@ -223,6 +241,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RCS_SUPERINTENDENT", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
                 "suspects:read",
                 "suspects:amend:approve",
@@ -273,6 +293,8 @@ public final class Rbac {
         // Read-only alerts: acknowledging stays with the superintendent. Without
         // alerts:read a corrections officer got a 403 on /alerts and /dashboard/stats.
         m.put("RCS_OFFICER", perms(
+                // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
+                "ops:read",
                 "suspects:read",
                 "corrections:read", "corrections:write",
                 "nid:scan",
