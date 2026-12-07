@@ -17,6 +17,8 @@ export interface AuthPayload {
 // ---------------------------------------------------------------------------
 export const PERMISSIONS: Record<string, Set<string>> = {
   NISS_DIRECTOR: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:read:all', 'tracking:manage', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
@@ -49,6 +51,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   NISS_OFFICER: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:read:all', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
@@ -73,6 +77,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RNP_COMMANDER: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:manage', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
@@ -104,6 +110,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RNP_DETECTIVE: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
@@ -146,6 +154,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RIB_INVESTIGATOR: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:manage', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan',
     'intelligence:search', 'intelligence:report',
@@ -200,6 +210,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RDF_COMMANDER: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:manage', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
@@ -241,6 +253,8 @@ export const PERMISSIONS: Record<string, Set<string>> = {
   ]),
 
   RCS_SUPERINTENDENT: new Set([
+    // GPS trackers (20261208_gps_trackers.sql). Keep in step with Rbac.java.
+    'tracking:read', 'tracking:manage', 'tracking:sos',
     // Operations map (20261204_operations_map.sql). Keep in step with Rbac.java.
     'ops:read', 'ops:plan', 'ops:approve',
     'intelligence:search', 'intelligence:report',
