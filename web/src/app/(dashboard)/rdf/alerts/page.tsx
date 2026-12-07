@@ -341,7 +341,7 @@ export default function RDFAlertsPage() {
           <p>When a <span className="text-amber-400 font-semibold">CRITICAL</span> border alert fires, the duty officer must immediately:</p>
           <ol className="list-decimal list-inside space-y-1 pl-2">
             <li>Contact <span className="text-white font-medium">RNP Border Police</span> at the relevant post via secure radio (Channel 7).</li>
-            <li>Activate <span className="text-white font-medium">all border camera nodes</span> to maximum recording.</li>
+            <li>Open <span className="text-white font-medium">Live tracking</span> and send the nearest patrol units; their GPS trackers show where each one is.</li>
             <li>Notify <span className="text-white font-medium">NISS Command Centre</span> via secure line within 15 minutes.</li>
             <li>If suspect is <span className="text-orange-400 font-semibold">INTERPOL_FLAGGED</span>, notify the ICPO Liaison Officer immediately.</li>
             <li>Use the <span className="text-rdf font-semibold">Share → RNP</span> button to forward the alert with instructions.</li>
