@@ -68,7 +68,7 @@ public class IntelActivityWriter {
                     missingTableWarned = true;
                     log.warn("[intel/activity] intel_activity_log is missing — intelligence "
                             + "activity is NOT being logged. Apply "
-                            + "database/intelligence_layer_migration.sql in the Supabase SQL editor.");
+                            + "database/intelligence_layer_migration.sql to the local database with psql.");
                 }
             } else {
                 log.error("[intel/activity] failed to record {} activity", row.activity(), e);
