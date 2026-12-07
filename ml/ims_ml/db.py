@@ -1,117 +1,125 @@
-"""Minimal PostgREST client.
+"""Minimal client for the platform's own PostgreSQL database.
 
-Deliberately not supabase-py: ml/ needs exactly two verbs (paged select,
-insert) and adding a client library to reach them would be the largest
-dependency in requirements.txt. The service-role key used here bypasses RLS, so
-this module is only ever invoked by an operator running a batch job — never
-from the request path.
+ml/ needs three verbs — select every row of an allow-listed column set, insert,
+and update by key — and this module provides exactly those, over a direct
+connection to the local database (backend/.env: IMS_DB_URL, IMS_DB_USERNAME,
+IMS_DB_PASSWORD).
+
+It used to call Supabase's REST API. The platform's data must stay on servers in
+Rwanda, so the cloud project was decommissioned; like the backend's
+DataResidencyGuard, this client refuses any database host that is not approved
+(IMS_DB_ALLOWED_HOSTS, default this machine) and every hosted service abroad.
+
+The connection uses the database owner's credentials, which bypass row-level
+security, so this module is only ever invoked by an operator running a batch
+job — never from the request path.
 """
 
 from __future__ import annotations
 
-import json
-import time
-from typing import Any, Callable, Iterable
+from typing import Any, Iterable
+from urllib.parse import urlparse
 
-import requests
+import psycopg
+from psycopg import sql
+from psycopg.types.json import Jsonb
+from psycopg.types.string import StrDumperUnknown
 
-PAGE_SIZE = 1000
-RETRIES = 4          # a batch job over a remote database; a read timeout is not a failure
-BACKOFF_SECONDS = 2.0
-
-
-def _with_retry(fn: Callable[[], requests.Response], what: str) -> requests.Response:
-    last: Exception | None = None
-    for attempt in range(RETRIES):
-        try:
-            return fn()
-        except (requests.Timeout, requests.ConnectionError) as exc:
-            last = exc
-            if attempt < RETRIES - 1:
-                time.sleep(BACKOFF_SECONDS * (2 ** attempt))
-    raise PostgrestError(f"{what}: network failure after {RETRIES} attempts: {last}")
+FOREIGN_SUFFIXES = (".supabase.co", ".supabase.com", ".supabase.net", ".neon.tech", ".rds.amazonaws.com",
+                    ".azure.com", ".aivencloud.com", ".render.com", ".railway.app")
 
 
-class PostgrestError(RuntimeError):
+class DbError(RuntimeError):
     pass
 
 
+# The old name, kept so callers catching it keep working.
+PostgrestError = DbError
+
+
+def _approved(host: str, allowed: str) -> None:
+    h = (host or "").lower()
+    if not h:
+        raise DbError("IMS_DB_URL is missing or unreadable — see backend/.env.")
+    if h.endswith(FOREIGN_SUFFIXES):
+        raise DbError(f"Database host {host} is a hosted service outside Rwanda; refusing to connect.")
+    approved = {a.strip().lower() for a in allowed.split(",") if a.strip()}
+    if h not in approved:
+        raise DbError(f"Database host {host} is not in IMS_DB_ALLOWED_HOSTS {sorted(approved)}.")
+
+
 class Client:
-    def __init__(self, url: str, service_key: str, timeout: int = 60):
-        if not url or not service_key:
-            raise PostgrestError(
-                "SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY missing. "
-                "ml/ reads them from web/.env.local — see ml/README.md."
-            )
-        self.base = url.rstrip("/") + "/rest/v1/"
-        self.timeout = timeout
-        self._session = requests.Session()
-        self._session.headers.update({
-            "apikey": service_key,
-            "Authorization": f"Bearer {service_key}",
-            "Content-Type": "application/json",
-        })
+    def __init__(self, jdbc_url: str, user: str, password: str, allowed_hosts: str = "localhost,127.0.0.1,::1"):
+        if not jdbc_url or not user:
+            raise DbError("IMS_DB_URL / IMS_DB_USERNAME missing. ml/ reads them from backend/.env — see ml/README.md.")
+        u = urlparse(jdbc_url[5:] if jdbc_url.startswith("jdbc:") else jdbc_url)
+        _approved(u.hostname or "", allowed_hosts)
+        try:
+            self.conn = psycopg.connect(host=u.hostname, port=u.port or 5432, dbname=u.path.lstrip("/"),
+                                        user=user, password=password, autocommit=True, connect_timeout=15)
+        except psycopg.Error as exc:
+            raise DbError(f"could not connect to {u.hostname}:{u.port}: {exc}") from exc
+        # Send text parameters untyped, as the REST API did, so the server infers
+        # enum and other column types ("column is of type user_role ..." otherwise).
+        self.conn.adapters.register_dumper(str, StrDumperUnknown)
 
     def select(self, table: str, columns: Iterable[str], order: str | None = None) -> list[dict]:
-        """Fetch every row, paging through PostgREST's row cap.
+        """Every row of `table`, limited to an allow-list of columns.
 
-        `columns` is an allow-list: asking for `*` would mean a column added
-        upstream lands in a snapshot without anyone deciding it should.
+        Asking for `*` would mean a column added upstream lands in a snapshot
+        without anyone deciding it should.
         """
-        cols = ",".join(columns)
-        out: list[dict] = []
-        offset = 0
-        while True:
-            params = {"select": cols}
-            if order:
-                params["order"] = order
-            lo, hi = offset, offset + PAGE_SIZE - 1
-            resp = _with_retry(
-                lambda: self._session.get(
-                    self.base + table,
-                    params=params,
-                    headers={"Range-Unit": "items", "Range": f"{lo}-{hi}"},
-                    timeout=self.timeout,
-                ),
-                f"select {table}",
-            )
-            if resp.status_code not in (200, 206):
-                raise PostgrestError(f"select {table}: {resp.status_code} {resp.text[:200]}")
-            batch = resp.json()
-            out.extend(batch)
-            if len(batch) < PAGE_SIZE:
-                return out
-            offset += PAGE_SIZE
+        cols = list(columns)
+        query = sql.SQL("SELECT {} FROM {}").format(
+            sql.SQL(", ").join(sql.Identifier(c) for c in cols), sql.Identifier(table))
+        if order:
+            col, _, direction = order.partition(".")
+            query += sql.SQL(" ORDER BY {} {}").format(
+                sql.Identifier(col), sql.SQL("DESC" if direction.lower() == "desc" else "ASC"))
+        try:
+            with self.conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+                cur.execute(query)
+                return [dict(r) for r in cur.fetchall()]
+        except psycopg.Error as exc:
+            raise DbError(f"select {table}: {exc}") from exc
 
     def insert(self, table: str, rows: list[dict], returning: bool = True) -> list[dict]:
         if not rows:
             return []
-        headers = {"Prefer": "return=representation" if returning else "return=minimal"}
-        body = json.dumps(rows, default=str)
-        resp = _with_retry(
-            lambda: self._session.post(self.base + table, headers=headers, data=body, timeout=self.timeout),
-            f"insert {table}",
-        )
-        if resp.status_code not in (200, 201, 204):
-            raise PostgrestError(f"insert {table}: {resp.status_code} {resp.text[:400]}")
-        return resp.json() if returning and resp.content else []
+        cols = list(rows[0].keys())
+        query = sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
+            sql.Identifier(table), sql.SQL(", ").join(sql.Identifier(c) for c in cols),
+            sql.SQL(", ").join(sql.Placeholder() for _ in cols))
+        if returning:
+            query += sql.SQL(" RETURNING *")
+        out: list[dict] = []
+        try:
+            with self.conn.transaction(), self.conn.cursor(row_factory=psycopg.rows.dict_row) as cur:
+                for row in rows:
+                    cur.execute(query, [_value(row.get(c)) for c in cols])
+                    if returning:
+                        out.append(dict(cur.fetchone()))
+        except psycopg.Error as exc:
+            raise DbError(f"insert {table}: {exc}") from exc
+        return out
 
     def update(self, table: str, match: dict[str, Any], patch: dict) -> None:
-        params = {k: f"eq.{v}" for k, v in match.items()}
-        body = json.dumps(patch, default=str)
-        resp = _with_retry(
-            lambda: self._session.patch(
-                self.base + table, params=params, headers={"Prefer": "return=minimal"},
-                data=body, timeout=self.timeout,
-            ),
-            f"update {table}",
-        )
-        if resp.status_code not in (200, 204):
-            raise PostgrestError(f"update {table}: {resp.status_code} {resp.text[:200]}")
+        query = sql.SQL("UPDATE {} SET {} WHERE {}").format(
+            sql.Identifier(table),
+            sql.SQL(", ").join(sql.SQL("{} = {}").format(sql.Identifier(k), sql.Placeholder()) for k in patch),
+            sql.SQL(" AND ").join(sql.SQL("{} = {}").format(sql.Identifier(k), sql.Placeholder()) for k in match))
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute(query, [_value(v) for v in patch.values()] + [_value(v) for v in match.values()])
+        except psycopg.Error as exc:
+            raise DbError(f"update {table}: {exc}") from exc
+
+
+def _value(v: Any) -> Any:
+    """JSON-shaped values go to jsonb columns as JSON, as the REST API sent them."""
+    return Jsonb(v) if isinstance(v, (dict, list)) else v
 
 
 def from_env(env: dict[str, str]) -> Client:
-    return Client(
-        env.get("SUPABASE_URL") or env.get("NEXT_PUBLIC_SUPABASE_URL", ""),
-        env.get("SUPABASE_SERVICE_ROLE_KEY", ""),
-    )
+    return Client(env.get("IMS_DB_URL", ""), env.get("IMS_DB_USERNAME", ""), env.get("IMS_DB_PASSWORD", ""),
+                  env.get("IMS_DB_ALLOWED_HOSTS", "localhost,127.0.0.1,::1"))
