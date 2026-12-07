@@ -133,11 +133,19 @@ public class IntelligenceEventService {
      * broadcast alert and marks the event as having generated one. The alert insert is
      * best-effort — losing the notification must not lose the event.
      */
+    private static final Set<String> NOT_CREATABLE = Set.of("CCTV_NODE", "GPS_TRACKER");
+
     @Transactional
     public Map<String, Object> create(AuthPayload user, Map<String, Object> body, RequestContext ctx) {
         String sourceTag = asString(body.get("source_tag"));
         if (isBlank(sourceTag)) {
             throw ApiException.badRequest("source_tag is required");
+        }
+        // Camera nodes are out of scope (proposal §1.3: GPS tracking is the only IoT
+        // function); CCTV_NODE stays in the enum only for events recorded before.
+        // GPS_TRACKER data arrives through the authenticated tracker broker, never here.
+        if (NOT_CREATABLE.contains(sourceTag)) {
+            throw ApiException.badRequest("Events with source " + sourceTag + " cannot be filed through this endpoint.");
         }
 
         IntelligenceEvent event = new IntelligenceEvent();
@@ -152,7 +160,6 @@ public class IntelligenceEventService {
         event.setCriminalRecordFound(asBoolean(body.get("criminal_record_found")));
         event.setAlertGenerated(false);
         event.setConfidence(asDecimal(body.get("confidence")));
-        event.setCameraNodeId(asString(body.get("camera_node_id")));
         event.setNotes(asString(body.get("notes")));
         event.setSourceDeviceId(asString(body.get("source_device_id")));
         event.setEventTimestamp(OffsetDateTime.now());
