@@ -14,15 +14,21 @@
 // Edits are applied to local state at once and saved in order through a single
 // queue, so the map never waits on the network and versions stay in sequence.
 // A failed save reloads the plan from the server rather than guessing.
+//
+// Working together: every few seconds the workspace reports its cursor and
+// learns who else is in the plan and the current plan version. When someone
+// else has saved, and nothing of ours is waiting to save, the plan is fetched
+// again; the map redraws only the objects that changed.
 // ---------------------------------------------------------------------------
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import toast from 'react-hot-toast'
 import clsx from 'clsx'
 import {
   ArrowLeft, CheckCircle2, Info, Layers, ListChecks, History, Loader2, Lock, Maximize2, Minimize2,
-  PanelRightClose, PanelRightOpen, Settings2, AlertTriangle, CloudOff,
+  PanelRightClose, PanelRightOpen, Settings2, AlertTriangle, CloudOff, Share2, Radio,
 } from 'lucide-react'
 import { useTranslation } from '@/components/shared/I18nProvider'
 import { useConfirm } from '@/components/shared/ConfirmProvider'
@@ -35,8 +41,8 @@ import { evaluateChecklist, TEMPLATES } from '@/lib/ops/templates'
 import { diffPlans } from '@/lib/ops/diff'
 import { CLASSIFICATION_COLORS, GRAPHICS, SYMBOL_BY_CODE } from '@/lib/ops/symbols'
 import {
-  toInput, type Classification, type MapObject, type ObjectInput, type OpAction, type OpsInstitution, type Plan,
-  type VersionInfo, type VersionSnapshot,
+  toInput, type Classification, type MapObject, type ObjectInput, type OpAction, type OpsInstitution, type Peer,
+  type Plan, type VersionInfo, type VersionSnapshot,
 } from '@/lib/ops/types'
 import type { TranslationKey } from '@/lib/i18n'
 import { DEFAULT_LAYERS, type LayerState, type NewShape, type OpsMapHandle, type Tool } from './OpsMap'
@@ -44,14 +50,20 @@ import { Toolbar } from './Toolbar'
 import { PropertiesPanel } from './PropertiesPanel'
 import { ChecklistPanel, CursorReadout, GoTo, HistoryPanel, LayersPanel, changeLabel } from './panels'
 import { DetailsDialog, PhasesDialog, ReasonDialog } from './dialogs'
+import { Initials, SharePanel, peerColor } from './SharePanel'
+import { UnitsPanel } from './UnitsPanel'
+import { STATE_COLOR, trackerName, trackerState, trackingApi, type OperationTrackers } from '@/lib/tracking/api'
 
 const OpsMap = dynamic(() => import('./OpsMap'), {
   ssr: false,
   loading: () => <div className="flex h-full items-center justify-center bg-slate-900 text-sm text-slate-500">…</div>,
 })
 
-type Tab = 'properties' | 'layers' | 'checklist' | 'history'
+type Tab = 'properties' | 'layers' | 'checklist' | 'history' | 'units'
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'saved'; version: number } | { kind: 'error' }
+
+/** How often an open plan reports in and checks for others' changes. */
+const PRESENCE_MS = 4000
 
 const ACTION_STYLE: Record<OpAction, string> = {
   SUBMIT: 'bg-blue-600 hover:bg-blue-500 text-white',
@@ -75,6 +87,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const { user } = useAuth()
+  const router = useRouter()
 
   const [plan, setPlan] = useState<Plan | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -101,12 +114,19 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
   const [redrawNonce, setRedrawNonce] = useState(0)
   const [fullscreen, setFullscreen] = useState(false)
   const [, setHistoryTick] = useState(0)
+  const [peers, setPeers] = useState<Peer[]>([])
+  const [shareOpen, setShareOpen] = useState(false)
+  const [units, setUnits] = useState<OperationTrackers | null>(null)
 
   const mapHandle = useRef<OpsMapHandle | null>(null)
   const history = useRef(new UndoStack())
   const queue = useRef<Promise<void>>(Promise.resolve())
   const rootRef = useRef<HTMLDivElement>(null)
   const fittedRef = useRef(false)
+  // Read by the presence loop, which is registered once.
+  const pendingSaves = useRef(0)
+  const cursorRef = useRef<{ lat: number; lng: number } | null>(null)
+  const liveRef = useRef({ version: 0, selectedId: null as string | null, previewing: false })
 
   const op = plan?.operation
   const caps = plan?.capabilities
@@ -144,6 +164,77 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
     try { setVersions((await opsApi.versions(operationId)).data.versions) } catch { /* shown as empty */ } finally { setVersionsLoading(false) }
   }, [operationId])
   useEffect(() => { if (tab === 'history') void loadVersions() }, [tab, loadVersions, plan?.operation.plan_version])
+
+  // ── Working together: presence and others' changes ──────────────────────
+  liveRef.current = { version: plan?.operation.plan_version ?? 0, selectedId, previewing: !!preview }
+
+  useEffect(() => {
+    let stopped = false
+    let refreshing = false
+    const tick = async () => {
+      if (stopped || document.hidden) return
+      const live = liveRef.current
+      try {
+        const c = cursorRef.current
+        const { data } = await opsApi.presence(operationId, { lat: c?.lat ?? null, lng: c?.lng ?? null, selected_id: live.selectedId })
+        if (stopped) return
+        setPeers(data.peers)
+        mapHandle.current?.setPeers(data.peers
+          .filter(p => p.lat != null && p.lng != null)
+          .map(p => ({ id: p.user_id, name: p.full_name, color: peerColor(p.user_id), lat: p.lat as number, lng: p.lng as number })))
+        // Someone else saved. Wait until our own saves are through, and never
+        // swap the map under a version preview.
+        if (data.plan_version > liveRef.current.version && pendingSaves.current === 0 && !live.previewing && !refreshing) {
+          refreshing = true
+          try {
+            const fresh = (await opsApi.live(operationId)).data
+            if (!stopped && pendingSaves.current === 0 && fresh.operation.plan_version > liveRef.current.version) {
+              setPlan(fresh)
+              setObjects(fresh.objects)
+              setSelectedId(id => (id && fresh.objects.some(o => o.id === id) ? id : null))
+              toast(t('ops.live.updated'), { id: 'ops-live-updated', icon: '↻' })
+            }
+          } finally {
+            refreshing = false
+          }
+        }
+      } catch (e) {
+        // 404: access was removed (or the plan is gone) while it was open.
+        if ((e as { response?: { status?: number } })?.response?.status === 404 && !stopped) {
+          stopped = true
+          toast.error(t('ops.live.removed'))
+          router.push('/operations')
+        }
+      }
+    }
+    void tick()
+    const id = setInterval(() => void tick(), PRESENCE_MS)
+    return () => { stopped = true; clearInterval(id) }
+  }, [operationId, router, t])
+
+  // ── Field units: live GPS trackers committed to this operation ───────────
+  useEffect(() => {
+    let stopped = false
+    const tick = async () => {
+      if (stopped || document.hidden) return
+      try {
+        const { data } = await trackingApi.operationTrackers(operationId)
+        if (stopped) return
+        setUnits(data)
+        const none = new Set<string>()
+        mapHandle.current?.setTrackers(data.trackers
+          .filter(t => t.device.last_lat != null && t.device.last_lng != null)
+          .map(t => ({
+            id: t.device.id, name: trackerName(t.device), kind: t.device.kind,
+            color: STATE_COLOR[trackerState(t.device, none)], outside: t.outside_aoi,
+            lat: t.device.last_lat as number, lng: t.device.last_lng as number,
+          })))
+      } catch { /* trackers are an overlay; the plan works without them */ }
+    }
+    void tick()
+    const id = setInterval(() => void tick(), 5000)
+    return () => { stopped = true; clearInterval(id) }
+  }, [operationId])
 
   // ── Reasons for amendments ───────────────────────────────────────────────
   const askReason = useCallback((title: string, message: string, initial?: string) =>
@@ -185,6 +276,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
 
   const send = useCallback((change: Change, direction: 'undo' | 'redo', reason: string | null) => {
     const batch = batchFor(change, direction)
+    pendingSaves.current++
     queue.current = queue.current.then(async () => {
       setSave({ kind: 'saving' })
       // base_rev is read at send time, after earlier saves have returned their revs.
@@ -209,6 +301,8 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
         setHistoryTick(x => x + 1)
         await load()
         setRedrawNonce(n => n + 1)
+      } finally {
+        pendingSaves.current--
       }
     })
   }, [operationId, load, t])
@@ -434,7 +528,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (reasonAsk || dialog || el.closest('input, textarea, select, [contenteditable=true]')) return
+      if (reasonAsk || dialog || shareOpen || el.closest('input, textarea, select, [contenteditable=true]')) return
       const k = e.key.toLowerCase()
       if ((e.ctrlKey || e.metaKey) && k === 'z' && !e.shiftKey) { e.preventDefault(); void undo(); return }
       if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); void redo(); return }
@@ -454,7 +548,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [undo, redo, duplicateSelected, deleteSelected, selectedId, canEdit, reasonAsk, dialog])
+  }, [undo, redo, duplicateSelected, deleteSelected, selectedId, canEdit, reasonAsk, dialog, shareOpen])
 
   // ── Fullscreen ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -517,7 +611,33 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
           {save.kind === 'error' && <span className="flex items-center gap-1 text-red-400"><AlertTriangle className="h-3 w-3" />{t('ops.saveFailedGeneric')}</span>}
         </span>
 
+        {caps.access !== 'MEMBER' && (
+          <span className="rounded bg-indigo-900/60 px-1.5 py-0.5 text-[11px] font-semibold text-indigo-200"
+            title={t('ops.share.yourAccess', { role: t(`ops.share.role.${caps.access}`) })}>
+            {t(`ops.access.${caps.access}`)}
+          </span>
+        )}
+
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {peers.length > 0 && (
+            <div className="flex items-center gap-1.5" title={t('ops.live.inPlan')}>
+              <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-400">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />{t('ops.live.badge')}
+              </span>
+              <div className="flex -space-x-2">
+                {peers.slice(0, 5).map(p => (
+                  <span key={p.user_id} className="rounded-full ring-2 ring-slate-900">
+                    <Initials name={`${p.full_name} · ${p.institution}`} color={peerColor(p.user_id)} />
+                  </span>
+                ))}
+              </div>
+              {peers.length > 5 && <span className="text-[11px] text-slate-400">+{peers.length - 5}</span>}
+            </div>
+          )}
+          <button type="button" onClick={() => setShareOpen(true)}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800">
+            <Share2 className="h-3.5 w-3.5" /> {t('ops.share.button')}
+          </button>
           {caps.can_edit_operation && !preview && (
             <button type="button" onClick={() => setDialog('details')}
               className="flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800">
@@ -609,7 +729,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
             onSelect={id => { setSelectedId(id); if (id) { setTab('properties'); setPanelOpen(true) } }}
             onCreate={s => void onCreate(s)}
             onGeometryChange={onGeometryChange}
-            onCursor={(lat, lng) => setCursor({ lat, lng })}
+            onCursor={(lat, lng) => { cursorRef.current = { lat, lng }; setCursor({ lat, lng }) }}
             onMeasure={setMeasure}
           />
           <div className="absolute left-3 top-3 z-[1000]">
@@ -635,6 +755,7 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
                 ['layers', Layers, 'ops.tab.layers'],
                 ['checklist', ListChecks, 'ops.tab.checklist'],
                 ['history', History, 'ops.tab.history'],
+                ['units', Radio, 'trk.units.tab'],
               ] as const).map(([key, Icon, label]) => (
                 <button key={key} type="button" onClick={() => setTab(key)} title={t(label)}
                   className={clsx('flex flex-1 items-center justify-center gap-1 px-1 py-2 text-[11px]',
@@ -663,6 +784,10 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
               )}
               {tab === 'layers' && <LayersPanel layers={layers} setLayers={setLayers} baseMap={baseMap} setBaseMap={setBaseMap} />}
               {tab === 'checklist' && <ChecklistPanel rows={checklistRows} editable={canEdit} onToggle={(k, d) => void toggleChecklist(k, d)} />}
+              {tab === 'units' && (
+                <UnitsPanel opId={operationId} data={units} onChange={setUnits}
+                  onLocate={(lat, lng) => mapHandle.current?.flyTo(lat, lng, 17)} />
+              )}
               {tab === 'history' && (
                 <HistoryPanel versions={versions} loading={versionsLoading} current={op.plan_version}
                   canRestore={caps.can_edit_operation} onView={v => void viewVersion(v)} onRestore={v => void restoreVersion(v)} />
@@ -692,6 +817,9 @@ export function OpsWorkspace({ operationId }: { operationId: string }) {
         )}
       </div>
 
+      {shareOpen && (
+        <SharePanel op={op} access={caps.access} selfId={user?.id} onClose={() => setShareOpen(false)} />
+      )}
       {reasonAsk && (
         <ReasonDialog title={reasonAsk.title} message={reasonAsk.message} initial={reasonAsk.initial}
           onDone={r => { reasonAsk.resolve(r); setReasonAsk(null) }} />
