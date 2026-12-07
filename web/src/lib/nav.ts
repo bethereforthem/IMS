@@ -2,6 +2,7 @@ import {
   LayoutDashboard, Users, Crosshair, Network, Bell, Briefcase, FileText,
   ScanLine, Building2, Gavel, Route, UserX, ClipboardList, Map, Search,
   ShieldCheck, Users2, Globe, Flag,
+  Radio,
 } from 'lucide-react'
 import { hasPermission } from '@/lib/rbac'
 import type { NavItem } from '@/components/shared/DashboardShell'
@@ -61,6 +62,8 @@ const SPINE: Spec[] = [
   { labelKey: 'nav.crimeMapping',   path: '/intel',       icon: Network,  permission: 'intelligence:search', absolute: true },
   // Operations planning map — shared across institutions like Crime Mapping, so absolute.
   { labelKey: 'nav.operations',     path: '/operations',  icon: Flag,     permission: 'ops:read', absolute: true },
+  // Live GPS trackers on officers and patrol vehicles — cross-institution, so absolute.
+  { labelKey: 'nav.tracking',       path: '/tracking',    icon: Radio,    permission: 'tracking:read', absolute: true },
   { labelKey: 'nav.alerts',          path: '/alerts',      icon: Bell,     permission: 'alerts:read' },
 ]
 
