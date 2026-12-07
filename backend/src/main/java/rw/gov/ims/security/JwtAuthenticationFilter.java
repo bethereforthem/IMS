@@ -67,6 +67,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.equals("/api/v1/auth/password-reset-request")
                 // Public document verification (the QR code on exported PDFs).
                 || path.startsWith("/api/v1/public/verify/")
+                // A stored file behind a signed link: the HMAC is the authorisation
+                // (MediaController.file, LocalMediaStore.verify).
+                || path.equals("/api/v1/media/file")
                 || path.startsWith("/actuator/health")
                 || path.equals("/actuator/info");
     }
