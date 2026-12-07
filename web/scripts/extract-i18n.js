@@ -57,6 +57,9 @@ const IGNORE = [
   path.join('lib', 'report-pdf.ts'),
   path.join('lib', 'pdf-chrome.ts'),
   path.join('lib', 'pdf-fonts.ts'),
+  // Verification panel printed on those same PDFs: part of the fixed document
+  // form, like the builders above. The public verify page itself is translated.
+  path.join('lib', 'pdf-security.ts'),
 ]
 
 const PATTERNS = [
@@ -78,8 +81,10 @@ const PATTERNS = [
 function walk(d, out = []) {
   for (const e of fs.readdirSync(d, { withFileTypes: true })) {
     const p = path.join(d, e.name)
-    if (e.isDirectory()) walk(p, out)
-    else if (/\.tsx?$/.test(e.name)) out.push(p)
+    // Tests are never shown to anyone: their strings are assertions and fixtures, and
+    // counting them let a test file push the budget over with no UI change at all.
+    if (e.isDirectory()) { if (e.name !== '__tests__') walk(p, out) }
+    else if (/\.tsx?$/.test(e.name) && !/\.(test|spec)\.tsx?$/.test(e.name)) out.push(p)
   }
   return out
 }
