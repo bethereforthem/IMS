@@ -106,7 +106,7 @@ public class FaceMatchService {
      * Score a probe embedding against the corpus the caller may see.
      *
      * <p>The probe is a vector, not an image. Extraction runs on the capture device
-     * or at the edge node; this service never receives a photograph to match and
+     * (the officer's phone); this service never receives a photograph to match and
      * never runs a model. That is what "face matching runs server-side or on-device"
      * resolves to here — extraction on-device, comparison server-side, and the corpus
      * never leaving the server in either direction.
