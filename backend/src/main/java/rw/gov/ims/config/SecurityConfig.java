@@ -100,6 +100,10 @@ public class SecurityConfig {
                         // What the QR code on an exported PDF opens. The scanner has no
                         // account; the answer identifies the document, never its content.
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/verify/*").permitAll()
+                        // A stored file behind a signed, five-minute link (LocalMediaStore). The
+                        // signature is the authorisation, so an <img> tag can load it; the
+                        // controller rejects any link that is unsigned, altered or expired.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/media/file").permitAll()
                         // The API description is NOT public. It enumerates every endpoint and
                         // the permission each one requires — a map of the attack surface and of
                         // which role reaches which classified material. The web app's own
