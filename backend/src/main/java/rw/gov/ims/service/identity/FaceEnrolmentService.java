@@ -29,8 +29,8 @@ import java.util.UUID;
  * somebody makes, and one that appears in the audit trail as its own entry.
  *
  * <p>It also keeps the model out of the server. Extraction runs on the capture
- * device or on the edge node — both of which already run InsightFace — and the
- * backend receives a vector. A Spring service that decoded images and ran a neural
+ * device (the officer's phone, which already runs InsightFace) and the backend
+ * receives a vector. A Spring service that decoded images and ran a neural
  * network would be a different system with different operational requirements, and
  * P11 does not need it to match faces.
  *
@@ -194,7 +194,8 @@ public class FaceEnrolmentService {
 
     /** Mirrors the {@code media_capture_source} enum. */
     private static final java.util.Set<String> CAPTURE_SOURCES =
-            java.util.Set.of("MOBILE_CAMERA", "UPLOAD", "EDGE_NODE");
+            // EDGE_NODE (camera nodes) is out of scope; the enum keeps it for old rows only.
+            java.util.Set.of("MOBILE_CAMERA", "UPLOAD");
 
     private static String source(Object raw) {
         String v = raw == null ? "MOBILE_CAMERA" : String.valueOf(raw).trim().toUpperCase(Locale.ROOT);
