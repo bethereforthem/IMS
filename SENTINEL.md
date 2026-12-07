@@ -19,14 +19,14 @@ To serve that mandate, all six institutions record into **one centralised databa
 
 - **Digital Identity Verification (DIV)** — field officers verify a person on the spot by scanning a National ID (OCR), entering an NID manually, or scanning a face, and instantly learn whether that person appears in the criminal intelligence database.
 - **GPS location capture on criminal-record finds** — whenever a verification reveals a criminal record, the officer's coordinates are captured and tied to the intelligence event, building a structured movement picture for wanted and active suspects.
-- **Intelligence source attribution** — every intelligence event is permanently tagged with its exact origin (camera node, face scan, NID check, Interpol feed, officer report, system alert, …) so commanders and auditors can always trace where information came from.
+- **Intelligence source attribution** — every intelligence event is permanently tagged with its exact origin (GPS tracker, face scan, NID check, Interpol feed, officer report, system alert, …) so commanders and auditors can always trace where information came from.
 - **Cross-institutional intelligence sharing with row-level enforcement** — access control is enforced independently at three layers (Next.js routing, Spring Boot RBAC, PostgreSQL Row Level Security), each within the limits of the user's institution and clearance level (UNCLASSIFIED < CONFIDENTIAL < SECRET < TOP_SECRET).
 - **An immutable audit trail** — every data access, authentication event, and modification is written to a tamper-proof log that no user, including a system administrator, can alter or delete.
-- **IoT-based predictive and reactive intelligence** — camera nodes (Raspberry Pi + ArcFace face recognition), ANPR plate readers, acoustic and perimeter sensors feed a predictive engine that raises pre-crime alerts, and a reactive forensic engine that reconstructs events after a crime.
+- **IoT field trackers (GPS)** — purpose-built trackers (ESP32, NEO-6M GPS, 4G LTE module, Li-Po battery with TP4056 USB-C charger, power button, SOS button, red/yellow/green LEDs) carried by officers and mounted in patrol vehicles report their position over MQTT/TLS every 30 s during operations. Commanders see every unit live; an SOS press alerts the commander and the nearest units with the position; leaving an operation's area raises a geofence alert; a tracker going silent is a SIEM event. GPS tracking is the only IoT function: camera nodes and other sensors are out of scope (proposal §1.3).
 - **Machine-learning crime analytics** — an ML-ready dataset built directly from the suspect/case intake forms (crime category, district, period, status, threat level, source tag) powers hotspot analysis — *where crime is excessive in the country* — and reporting over any given period.
 - **An in-app help assistant** — an offline-capable chart-and-answer bot (local LLM + Apache ECharts) that explains how to use the system and draws charts from live dashboard data, in English, Kinyarwanda, and French.
 
-Sentinel is designed for compliance with **Rwanda Law No. 058/2021 on Personal Data Protection**, the **Interpol Rules on the Processing of Data**, and bilateral MOUs with neighbouring countries (Uganda, Kenya, DR Congo): national ID numbers are stored only as SHA-256 hashes, only 512-dimensional face embeddings are kept (never raw photos), GPS data is captured only on a criminal record find and never leaves the country, and citizen data from a clean check is discarded immediately.
+Sentinel is designed for compliance with **Rwanda Law No. 058/2021 on Personal Data Protection**, the **Interpol Rules on the Processing of Data**, and bilateral MOUs with neighbouring countries (Uganda, Kenya, DR Congo): national ID numbers are stored only as SHA-256 hashes, only 512-dimensional face embeddings are kept (never raw photos), a citizen's location is captured only on a criminal record find, officer tracker positions are visible only to their own institution's commanders (NISS sees all) and to the operations they are committed to, are deleted after a retention period (default 365 days), and never leave the country, and citizen data from a clean check is discarded immediately.
 
 ### Technology at a glance
 
@@ -34,9 +34,9 @@ Sentinel is designed for compliance with **Rwanda Law No. 058/2021 on Personal D
 |---|---|
 | Web application | Next.js 16 (App Router), TypeScript, Tailwind — `web/` on port 3000 |
 | Backend API | Java Spring Boot (`rw.gov.ims`), port 8080 — proxied by Next.js at `/api/v1/*` |
-| Database | Supabase PostgreSQL with Row Level Security; schema in `database/*.sql` |
+| Database | PostgreSQL + PostGIS on a server in Rwanda (locally :5433/ims_db), Row Level Security; schema in `database/*.sql`. No cloud services: the backend refuses any database host outside the approved list, media files are stored on the server's own disk, and the help assistant uses only a model on the same machine |
 | Mobile app | Flutter (Android/iOS) — talks directly to Spring Boot; camera/ID/face flows are mobile-only |
-| Edge nodes | Raspberry Pi 4 camera agents (`edge/node_agent.py`) with offline queue + mTLS |
+| Field trackers | ESP32 + GPS + 4G LTE firmware (`firmware/sentinel-tracker`), MQTT/TLS broker embedded in the backend (`rw.gov.ims.tracking`), simulator in `firmware/simulator` |
 | ML / analytics | Python dataset builder (`ml/`), datasets in `data/datasets/` |
 | Help assistant | Local-LLM tiered answers + Apache ECharts (`web/src/lib/help-*.ts`, `/api/help`) |
 
@@ -50,13 +50,15 @@ Sentinel exists to solve six interconnected operational problems that reduce the
 
 **2.2 No real-time identity verification in the field.** Field officers — patrol police, border soldiers, community patrol — had no digital tool to check whether a person was a wanted suspect, active convict, or flagged by Interpol. Verification meant radio calls back to headquarters, creating delays during which suspects could flee.
 
-**2.3 No source attribution on intelligence events.** When an alert was raised it was often unclear whether it came from a CCTV detection, an officer's manual report, an Interpol feed, or a cross-institution query. Without source attribution, commanders could not properly assess the reliability of intelligence.
+**2.3 No source attribution on intelligence events.** When an alert was raised it was often unclear whether it came from a field check, an officer's manual report, an Interpol feed, or a cross-institution query. Without source attribution, commanders could not properly assess the reliability of intelligence.
 
 **2.4 Location data not tied to criminal encounters.** When a wanted suspect was found at a specific location, that location was rarely captured in a structured, searchable form. Movement patterns could not be reconstructed and responding institutions lacked a shared location picture.
 
-**2.5 No central monitoring or threat detection.** There was no automated mechanism to detect anomalous activity — an officer querying hundreds of records in minutes, a camera node going offline, repeated failed logins, bulk enumeration of sensitive data — that might indicate insider threats or system compromise.
+**2.5 No central monitoring or threat detection.** There was no automated mechanism to detect anomalous activity — an officer querying hundreds of records in minutes, a GPS tracker going offline, repeated failed logins, bulk enumeration of sensitive data — that might indicate insider threats or system compromise.
 
-**2.6 Manual international notice handling.** Interpol Red Notices and alerts from partner countries were received manually and entered into separate logs, with no automated linkage between a notice and the national suspect database.
+**2.6 No live picture of officers in the field.** Commanders could not see where their officers and patrol vehicles were during an operation, an officer in danger had no one-press way to call for help with their position, and nobody knew when a unit left the area it was assigned to.
+
+**2.7 Manual international notice handling.** Interpol Red Notices and alerts from partner countries were received manually and entered into separate logs, with no automated linkage between a notice and the national suspect database.
 
 Additionally, records of persons in transit, service desertions, community threats, and non-compliant convocations had no home in the system at all, forcing institutions to keep those registers outside the platform; and reporting was slow and ad-hoc because record types and filter dimensions differed between dashboards.
 
@@ -76,9 +78,9 @@ To build a unified, secure, multi-institutional criminal intelligence management
 | **SO2** | **Cross-institutional intelligence sharing** — make intelligence collected by any institution immediately visible to every other institution with the appropriate clearance, eliminating the delay of manual inter-agency communication. |
 | **SO3** | **Source attribution on every intelligence event** — tag every event at creation with its origin method so commanders, investigators, and auditors can always trace where a piece of intelligence came from. |
 | **SO4** | **Automatic GPS capture on criminal-record finds** — record the officer's coordinates whenever a field verification reveals a criminal record, building a structured location history for wanted and active suspects. |
-| **SO5** | **Camera network and edge node integration** — integrate Raspberry Pi camera nodes at borders, airports, and checkpoints so face matches detected by these nodes automatically create intelligence events and trigger alerts. |
+| **SO5** | **Live tracking of officers and patrol vehicles (IoT)** — give every officer and patrol vehicle a GPS tracker (ESP32 + GPS + 4G LTE) whose position commanders see live during operations (< 30 s delay), with an SOS button that sends an emergency alert with the position to the commander and the nearest units, and a geofence alert when a unit leaves its operation's area. |
 | **SO6** | **Corrections system integration** — give RCS a real-time interface to manage custody status, flag escapes with automatic cross-institution alerts, and record releases with threat-level notifications. |
-| **SO7** | **Automated security and threat detection (SIEM)** — detect, log, and automatically respond to suspicious system behaviour: brute force, MFA bypass, bulk enumeration, off-hours access, location over-access, offline camera nodes, revoked-account access, and unusual cross-institution access. |
+| **SO7** | **Automated security and threat detection (SIEM)** — detect, log, and automatically respond to suspicious system behaviour: brute force, MFA bypass, bulk enumeration, off-hours access, location over-access, offline GPS trackers, revoked-account access, and unusual cross-institution access. |
 | **SO8** | **Role-based access with zero privilege creep** — enforce access control at every layer (UI, API, database) so each user sees only the data their institution and role are legally authorised to access, with no escalation path through the API. |
 | **SO9** | **International partner integration** — automate ingestion of Interpol I-24/7 notices and enable authorised officers to submit and receive bilateral queries with partner countries within treaty boundaries. |
 | **SO10** | **Full immutable audit trail** — keep a permanent, tamper-proof log of every data access, authentication event, and modification, readable by NISS and SIEM analysts and unalterable by any user including administrators. |
@@ -86,7 +88,7 @@ To build a unified, secure, multi-institutional criminal intelligence management
 | **SO12** | **Crime hotspot prediction from ML-ready data** — maintain a dataset built from the actual intake forms (crime category, district/sector, period, status, threat level, source tag) that trains a model to show where crimes are excessive and how they trend over time. |
 | **SO13** | **Always-available user assistance** — provide an in-app help assistant that answers questions about how to use the system and how to access services, and renders charts from live data, working offline via a local LLM. |
 
-*SO1–SO10 are the objectives recorded in `PROJECT_GUIDE.md` §4; SO11–SO13 extend them with the reporting, ML-analytics, and help-assistant objectives added to the project scope.*
+*SO1–SO10 follow `PROJECT_GUIDE.md` §4, with SO5 changed from camera nodes to GPS field trackers to match the December 2026 proposal (Group 4), which is the reference for the project's scope; SO11–SO13 extend them with the reporting, ML-analytics, and help-assistant objectives.*
 
 ---
 
@@ -133,7 +135,7 @@ Clearances above are the values seeded in `database/seeds/seed_users.sql`. The c
 - Accesses full GPS location history for suspects (the only role group with this reach) and builds intelligence assessments from the complete national picture.
 
 **`SIEM_ANALYST` — SIEM Analyst**
-- Monitors system-level security events: failed logins, abnormal API access patterns, privilege escalations, bulk queries, offline camera nodes, off-hours access.
+- Monitors system-level security events: failed logins, abnormal API access patterns, privilege escalations, bulk queries, offline GPS trackers, failed tracker logins, off-hours access.
 - Reviews, annotates, and escalates technical security incidents — **without** accessing criminal case files.
 - Verifies that detected incidents trigger the correct automatic action (account lock, rate limit, session kill, alerts).
 
@@ -142,7 +144,7 @@ Clearances above are the values seeded in `database/seeds/seed_users.sql`. The c
 **What RNP is:** the frontline law enforcement institution — officers on the streets every day responding to crime, investigating, issuing warrants, and catching wanted individuals. RNP uses the DIV verification app most frequently.
 
 **`RNP_COMMANDER` — RNP Commander**
-- Full operational visibility: searches suspects, manages active cases, issues and revokes arrest warrants, and tracks patrol units on a live map.
+- Full operational visibility: searches suspects, manages active cases, issues and revokes arrest warrants, and sees every RNP officer and patrol vehicle on the live tracking map; registers trackers and issues them to officers; acknowledges and resolves SOS alerts.
 - Reviews cases by status and issues operational orders through the system.
 - Maintains the national wanted persons list — a warrant issued here appears instantly at every border post and village checkpoint.
 - Responds to village-intel alerts: a village leader's NID match appears as a marker on the patrol map with the full suspect profile.
@@ -156,7 +158,7 @@ Clearances above are the values seeded in `database/seeds/seed_users.sql`. The c
 **`RNP_PATROL` — RNP Patrol Officer**
 - Uses the DIV app in the field: NID scan, manual NID entry, or face scan during patrols and checkpoint stops.
 - Runs the "is this person clear?" check — a verdict of CLEAR / NOT CLEAR with the record types and dates (not full case files).
-- Reports incidents as officer-report intelligence events; views CCTV alerts from RNP-operated cameras.
+- Reports incidents as officer-report intelligence events; carries a GPS tracker on duty, with an SOS button for emergencies.
 - On a criminal-record hit: GPS coordinates are captured automatically and a CRITICAL alert lands on the RNP dashboard and patrol map.
 
 ### 4.4 RIB — Rwanda Investigation Bureau
@@ -176,17 +178,17 @@ Clearances above are the values seeded in `database/seeds/seed_users.sql`. The c
 
 ### 4.5 RDF — Rwanda Defence Force
 
-**What RDF is:** border security — the operator of all camera nodes at Rwanda's four land borders (Gatuna, Rubavu, Rusizi, Nyagatare) and Kigali International Airport, guarding against cross-border criminal movement.
+**What RDF is:** border security at Rwanda's four land borders (Gatuna, Rubavu, Rusizi, Nyagatare) and Kigali International Airport, guarding against cross-border criminal movement.
 
 **`RDF_COMMANDER` — RDF Commander**
-- Full strategic visibility of border intelligence: suspects flagged by NISS or RNP, all border camera nodes, intelligence events at crossings.
-- Manages border suspect profiles, reviews border intelligence, and coordinates deployments across border posts.
-- Monitors per-post detection counts and node online/offline status; coordinates cross-border organised-crime cases with NISS.
+- Full strategic visibility of border intelligence: suspects flagged by NISS or RNP, alert signals at each crossing, intelligence events at the border.
+- Manages border suspect profiles, reviews border intelligence, and coordinates deployments across border posts, seeing RDF patrol units live on the tracking map.
+- Monitors per-post alert activity; coordinates cross-border organised-crime cases with NISS.
 
 **`RDF_BORDER_OFFICER` — RDF Border Officer**
 - Scans National IDs (or faces) of persons entering or leaving Rwanda; the system instantly returns whether the person is wanted, flagged, or has a criminal record — no radio call needed.
-- Views the border intelligence map with live overlays: camera node status, recent detections, crossing events.
-- Responds to face matches from edge camera nodes; reports border incidents as officer-report intelligence events.
+- Views the border intelligence map with live overlays: alert signals and activity at each post.
+- Reports border incidents as officer-report intelligence events; carries a GPS tracker with an SOS button on patrol.
 
 ### 4.6 RCS — Rwanda Correctional Service
 
@@ -219,7 +221,7 @@ Clearances above are the values seeded in `database/seeds/seed_users.sql`. The c
 
 **`SYSTEM_ADMIN` — System Administrator**
 - Manages user accounts and MFA enrolment; performs system updates and maintenance in defined change windows.
-- Monitors system health: camera node heartbeats, API uptime, database status.
+- Monitors system health: API uptime, database status, the tracker broker. (Tracker positions are location data and not visible to the administrator.)
 - Executes access revocations **as directed by NISS**.
 - Has **no access to intelligence content whatsoever**: no intelligence events, no suspect data, no location data — only accounts and infrastructure. The audit log is immutable, so even an administrator cannot alter history.
 
