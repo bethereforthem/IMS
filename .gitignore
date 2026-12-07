@@ -138,3 +138,8 @@ coverage/
 *.swp
 *~
 .cache/
+
+# Project reference material: only the proposal source is published. The research
+# papers (other authors' copyright), the Word draft, the zip and the video stay local.
+Sentinel/*
+!Sentinel/proposal/
