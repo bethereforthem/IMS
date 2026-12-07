@@ -29,6 +29,8 @@ public final class Rbac {
         Map<String, Set<String>> m = new LinkedHashMap<>();
 
         m.put("NISS_DIRECTOR", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:read:all", "tracking:manage", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
@@ -60,6 +62,8 @@ public final class Rbac {
                 "admin:users:own_institution"));
 
         m.put("NISS_OFFICER", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:read:all", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
@@ -83,6 +87,8 @@ public final class Rbac {
                 "person_media:read", "person_media:write"));
 
         m.put("RNP_COMMANDER", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:manage", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
@@ -113,6 +119,8 @@ public final class Rbac {
                 "admin:users:own_institution"));
 
         m.put("RNP_DETECTIVE", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
@@ -153,6 +161,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RIB_INVESTIGATOR", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:manage", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan",
                 "intelligence:search", "intelligence:report",
@@ -202,6 +212,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RDF_COMMANDER", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:manage", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
@@ -241,6 +253,8 @@ public final class Rbac {
                 "person_media:read"));
 
         m.put("RCS_SUPERINTENDENT", perms(
+                // GPS trackers (20261208_gps_trackers.sql). Keep in step with rbac.ts.
+                "tracking:read", "tracking:manage", "tracking:sos",
                 // Operations map (20261204_operations_map.sql). Keep in step with rbac.ts.
                 "ops:read", "ops:plan", "ops:approve",
                 "intelligence:search", "intelligence:report",
