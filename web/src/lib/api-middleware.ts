@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from './jwt'
 import { PERMISSIONS } from './rbac'
-import { checkAccess } from './access-enforcement'
 import type { AuthPayload } from './rbac'
 
 export type ApiHandler = (
@@ -87,6 +86,30 @@ export function getPagination(req: NextRequest): PaginationResult {
  *   export const GET = withAuth(myHandler, 'suspects:read')
  *   export const POST = withAuth(myHandler)  // auth-only, no permission check
  */
+const JAVA_BACKEND = process.env.IMS_BACKEND_URL || 'http://localhost:8080'
+
+/**
+ * Ask the backend whether this token's session is still allowed in. Any
+ * authenticated endpoint applies the session and lockdown filters; this one is
+ * the cheapest. Unreachable backend = refuse, never allow.
+ */
+async function backendDenial(token: string): Promise<{ message: string; status: number } | null> {
+  try {
+    const res = await fetch(`${JAVA_BACKEND}/api/v1/me/preferences`, {
+      headers: { authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (res.ok) return null
+    if (res.status === 401 || res.status === 403 || res.status === 423) {
+      const body = await res.json().catch(() => null) as { error?: string; message?: string } | null
+      return { message: body?.error ?? body?.message ?? 'Access denied', status: res.status }
+    }
+    return { message: 'Could not confirm the session', status: 503 }
+  } catch {
+    return { message: 'Could not confirm the session', status: 503 }
+  }
+}
+
 export function withAuth(
   handler: ApiHandler,
   requiredPermission?: string
@@ -138,10 +161,10 @@ export function withAuth(
       }
 
       // 6. Session revocation + System Controls lockdowns. A valid signature
-      //    used to be enough on its own, which left every "terminate session"
-      //    and every lock/disable switch in the admin portal with no effect
-      //    until the token expired.
-      const denial = await checkAccess(user, new URL(req.url).pathname)
+      //    is not enough on its own: a terminated session or a lockdown must
+      //    take effect at once. The Java backend owns both checks, against the
+      //    local database, so ask it (this used to query Supabase directly).
+      const denial = await backendDenial(token)
       if (denial) {
         return apiError(denial.message, denial.status)
       }
