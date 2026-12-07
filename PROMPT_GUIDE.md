@@ -666,6 +666,9 @@ status-only, assert a village leader cannot read another village's records.
 
 ### P08 — Remove the officer-rescue subsystem
 
+> **Superseded (2026-12-08).** The December 2026 proposal (Group 4) makes live tracking of officers and patrol vehicles, with an SOS button, a core objective. It is rebuilt on dedicated GPS trackers rather than the phone-based sessions P08 removed: see `firmware/README.md` and `database/migrations/20261208_gps_trackers.sql`. Do not re-run P08.
+
+
 ```
 TASK P08 — Remove the officer rescue / SOS feature completely.
 
