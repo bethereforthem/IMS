@@ -24,8 +24,9 @@ python ml/training/run_all.py     # all three tasks, decisions, metrics reports
 python ml/tests/run_tests.py      # verification suite
 ```
 
-Needs `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `web/.env.local` — the
-same file the Node scripts use. `ml/` never keeps its own copy of a key.
+Reads `IMS_DB_URL`, `IMS_DB_USERNAME` and `IMS_DB_PASSWORD` from `backend/.env` —
+the local PostgreSQL the backend uses. Hosts outside `IMS_DB_ALLOWED_HOSTS`
+(default: this machine) and hosted services abroad are refused.
 
 Runs on CPU in a few minutes. There is no GPU path and no deep learning: the
 corpus is ~150 events, and anything heavier would be theatre.
