@@ -33,8 +33,10 @@ import rw.gov.ims.security.Rbac;
 import rw.gov.ims.service.AuditService;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -73,13 +75,16 @@ public class OperationService {
     private static final int MAX_JSON_CHARS = 16_000;
 
     private final OperationRepository repo;
+    private final CollaborationRepository collab;
     private final AuditService audit;
     private final ObjectMapper json;
     private final boolean allowSelfApproval;
 
-    public OperationService(OperationRepository repo, AuditService audit, ObjectMapper json,
+    public OperationService(OperationRepository repo, CollaborationRepository collab, AuditService audit,
+                            ObjectMapper json,
                             @Value("${ims.operations.allow-self-approval:false}") boolean allowSelfApproval) {
         this.repo = repo;
+        this.collab = collab;
         this.audit = audit;
         this.json = json;
         this.allowSelfApproval = allowSelfApproval;
@@ -90,12 +95,21 @@ public class OperationService {
     // ------------------------------------------------------------------
 
     public OperationList list(AuthPayload user, String status) {
-        if (user.institution() == null) {
-            return new OperationList(List.of());
-        }
         String s = status == null || status.isBlank() ? null : OpsLifecycle.parseStatus(status).name();
-        List<Operation> ops = repo.listForInstitution(user.institution(), s).stream()
-                .filter(o -> OperationAccess.canSee(user, o.view()))
+        // Plans the caller's institution is in, plus plans they were invited to in
+        // their own name. Only the caller's own collaborator role matters to canSee.
+        Map<UUID, String> mine = collab.rolesForUser(user.userId());
+        Map<UUID, Operation> byId = new LinkedHashMap<>();
+        if (user.institution() != null) {
+            repo.listForInstitution(user.institution(), s).forEach(o -> byId.put(o.id(), o));
+        }
+        if (!mine.isEmpty()) {
+            repo.listByIds(mine.keySet(), s).forEach(o -> byId.putIfAbsent(o.id(), o));
+        }
+        List<Operation> ops = byId.values().stream()
+                .filter(o -> OperationAccess.canSee(user, o.view().withCollaborators(
+                        mine.containsKey(o.id()) ? Map.of(user.userId(), mine.get(o.id())) : Map.of())))
+                .sorted(Comparator.comparing(Operation::updatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
         return new OperationList(ops);
     }
@@ -114,6 +128,16 @@ public class OperationService {
                     .currentContext().saveAsync();
         }
         return new Plan(op, repo.phases(id), shown, withheld, capabilities(user, op));
+    }
+
+    /**
+     * The plan again for a live refresh while someone else edits. Same rules as
+     * {@link #plan}; the open was already audited, so polling for others' changes
+     * does not write a view event every few seconds.
+     */
+    public Plan planLive(AuthPayload user, UUID id) {
+        visible(user, id);
+        return planAfterSave(user, id);
     }
 
     /** The plan after a save, by the same rules as {@link #plan} but without logging a view. */
@@ -191,7 +215,7 @@ public class OperationService {
     @Transactional
     public Plan update(AuthPayload user, UUID id, UpdateOperationRequest req) {
         Operation before = lockVisible(user, id);
-        if (!OperationAccess.canEditOperation(user, before.view())) {
+        if (!OperationAccess.canEditOperation(user, view(before))) {
             throw lockedOrForbidden(before);
         }
         String reason = reasonFor(before, req.reason());
@@ -235,7 +259,7 @@ public class OperationService {
     @Transactional
     public Plan replacePhases(AuthPayload user, UUID id, PhasesRequest req) {
         Operation op = lockVisible(user, id);
-        if (!OperationAccess.canEditOperation(user, op.view())) {
+        if (!OperationAccess.canEditOperation(user, view(op))) {
             throw lockedOrForbidden(op);
         }
         String reason = reasonFor(op, req.reason());
@@ -271,7 +295,7 @@ public class OperationService {
     @Transactional
     public SaveResult saveObjects(AuthPayload user, UUID id, BatchRequest req) {
         Operation op = lockVisible(user, id);
-        OpView view = op.view();
+        OpView view = view(op);
         if (!OperationAccess.canEditContent(user, view)) {
             throw lockedOrForbidden(op);
         }
@@ -420,7 +444,7 @@ public class OperationService {
         Status from = OpsLifecycle.parseStatus(op.status());
         Status to = OpsLifecycle.next(from, action).orElseThrow(() -> ApiException.badRequest(
                 "Cannot " + action.name().toLowerCase() + " a plan that is " + from.name().toLowerCase() + "."));
-        if (!OperationAccess.canPerform(user, op.view(), action, allowSelfApproval)) {
+        if (!OperationAccess.canPerform(user, view(op), action, allowSelfApproval)) {
             if ((action == Action.APPROVE || action == Action.RETURN)
                     && user.can(OperationAccess.APPROVE) && Objects.equals(op.submittedBy(), user.userId())) {
                 throw ApiException.forbidden("A plan must be approved by someone other than the person who submitted it.");
@@ -443,14 +467,14 @@ public class OperationService {
     @Transactional
     public Plan restore(AuthPayload user, UUID id, int version, String reasonIn) {
         Operation op = lockVisible(user, id);
-        if (!OperationAccess.canEditOperation(user, op.view())) {
+        if (!OperationAccess.canEditOperation(user, view(op))) {
             throw lockedOrForbidden(op);
         }
         String reason = reasonFor(op, reasonIn);
         OperationRepository.StoredVersion stored = repo.version(id, version)
                 .orElseThrow(() -> ApiException.notFound("No such version"));
         Snapshot snap = json.convertValue(stored.snapshot(), Snapshot.class);
-        OpView view = op.view();
+        OpView view = view(op);
 
         // Phases come back as they were.
         repo.replacePhases(id, snap.phases() == null ? List.of() : snap.phases());
@@ -504,11 +528,16 @@ public class OperationService {
         return check(user, id, repo.findForUpdate(id).orElse(null));
     }
 
+    /** The access view of an operation, with its named collaborators. */
+    public OpView view(Operation op) {
+        return op.view().withCollaborators(collab.roles(op.id()));
+    }
+
     private Operation check(AuthPayload user, UUID id, Operation op) {
         if (op == null) {
             throw ApiException.notFound("No such operation");
         }
-        if (!OperationAccess.canSee(user, op.view())) {
+        if (!OperationAccess.canSee(user, view(op))) {
             audit.event("OPS_ACCESS_DENIED", "READ").actor(user).target("operation", id)
                     .classification(op.classification()).currentContext().save();
             // 404, not 403: whether an operation exists is itself not for everyone to know.
@@ -518,17 +547,20 @@ public class OperationService {
     }
 
     private List<MapObject> filterObjects(AuthPayload user, Operation op, List<MapObject> objects) {
-        OpView view = op.view();
+        OpView view = view(op);
         return objects.stream().filter(o -> OperationAccess.canSeeObject(user, view, o.view())).toList();
     }
 
     private Capabilities capabilities(AuthPayload user, Operation op) {
-        OpView view = op.view();
+        OpView view = view(op);
+        String access = OperationAccess.isMember(user, view) ? "MEMBER" : OperationAccess.collaboratorRole(user, view);
         return new Capabilities(
                 OperationAccess.canEditContent(user, view),
                 OperationAccess.canEditOperation(user, view),
                 OpsLifecycle.editMode(view.status()).name(),
-                OperationAccess.allowedActions(user, view, allowSelfApproval).stream().map(Enum::name).toList());
+                OperationAccess.allowedActions(user, view, allowSelfApproval).stream().map(Enum::name).toList(),
+                OperationAccess.canManageSharing(user, view),
+                access);
     }
 
     private static boolean isAmendment(Operation op) {
