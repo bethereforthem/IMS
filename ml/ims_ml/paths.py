@@ -20,7 +20,8 @@ ADMIN_DIVISIONS_CSV = REPO_ROOT / "data" / "Rwanda_Administrative_Divisions.csv"
 
 # Secrets live where the Node scripts already keep them. ml/ never gets its own
 # copy of a service-role key.
-ENV_FILES = [REPO_ROOT / "web" / ".env.local", REPO_ROOT / ".env"]
+# backend/.env first: it holds IMS_DB_* for the local database, the only one ml/ may use.
+ENV_FILES = [REPO_ROOT / "backend" / ".env", REPO_ROOT / "web" / ".env.local", REPO_ROOT / ".env"]
 
 
 def ensure_dirs() -> None:
