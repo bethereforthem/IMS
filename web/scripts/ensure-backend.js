@@ -89,7 +89,9 @@ async function main() {
     return
   }
 
-  if (await healthy()) return say(`already up at ${BASE}`)
+  // IMS_RESTART_BACKEND=1 (set by start-system.cmd --build): a running backend is
+  // serving the *previous* jar, so "healthy" is not "current" — restart it.
+  if (!process.env.IMS_RESTART_BACKEND && await healthy()) return say(`already up at ${BASE}`)
 
   // A remote backend is not ours to start; say so plainly instead of booting a
   // local jar the app will not talk to.
