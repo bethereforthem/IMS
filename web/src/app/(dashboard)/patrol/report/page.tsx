@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { patrolApi } from '@/lib/api'
-import { supabase } from '@/lib/supabase'
+import { api } from '@/lib/api'
 import {
   UserX, MapPin, Upload, CheckCircle, Loader2, Shield, X, FileVideo, FileImage,
   User, AlertTriangle, Link2,
@@ -81,14 +81,20 @@ export default function PatrolReportPage() {
     )
   }, [])
 
-  async function uploadToSupabase(staged: StagedFile): Promise<string | null> {
-    const ext  = staged.file.name.split('.').pop() ?? 'bin'
-    const path = `exhibits/${Date.now()}-${staged.id}.${ext}`
-    // Requires 'patrol-exhibits' bucket in Supabase Storage with INSERT policy for authenticated users
-    const { error } = await supabase.storage.from('patrol-exhibits').upload(path, staged.file)
-    if (error) return null
-    const { data } = supabase.storage.from('patrol-exhibits').getPublicUrl(path)
-    return data.publicUrl
+  /**
+   * Store one exhibit on the platform's own server (POST /media/exhibits). The report
+   * keeps the returned reference; readers get short-lived signed links. Nothing goes
+   * to a cloud provider.
+   */
+  async function uploadExhibit(staged: StagedFile): Promise<string | null> {
+    const form = new FormData()
+    form.append('file', staged.file)
+    try {
+      const { data } = await api.post<{ ref: string }>('/media/exhibits', form)
+      return data.ref
+    } catch {
+      return null
+    }
   }
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -138,7 +144,7 @@ export default function PatrolReportPage() {
     for (let i = 0; i < updatedFiles.length; i++) {
       updatedFiles[i] = { ...updatedFiles[i], uploading: true }
       setStagedFiles([...updatedFiles])
-      const url = await uploadToSupabase(updatedFiles[i])
+      const url = await uploadExhibit(updatedFiles[i])
       updatedFiles[i] = { ...updatedFiles[i], uploading: false, url, error: !url }
       setStagedFiles([...updatedFiles])
     }
