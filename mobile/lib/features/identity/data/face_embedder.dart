@@ -1,9 +1,10 @@
 /// Turning a camera frame into the vector `/identity/verify` FACE_SCAN expects.
 ///
 /// **The server runs no model.** It receives a vector and scores it against the
-/// corpus with a cosine similarity. Extraction happens on the capture device or
-/// at an edge node, which means this file is the mobile half of the face pipeline
-/// and its absence is why face matching has been unavailable on mobile until now.
+/// corpus with a cosine similarity. Extraction happens on the capture device (the
+/// officer's phone; camera nodes are out of scope), which means this file is the
+/// mobile half of the face pipeline and its absence is why face matching has been
+/// unavailable on mobile until now.
 ///
 /// Two separate things, often confused:
 ///
