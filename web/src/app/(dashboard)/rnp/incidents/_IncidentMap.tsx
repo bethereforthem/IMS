@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { attachBaseLayers } from '@/lib/mapBaseLayers'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
+import { prepareMapContainer, enableClickToFly } from '@/lib/mapFocus'
 import { formatDistanceToNow } from 'date-fns'
 import type { WebFieldReport } from '@/lib/api'
 
@@ -50,9 +51,17 @@ export default function RNPIncidentMap({ reports, patrolZones, onSelectReport }:
 
   // Init Leaflet map once
   useEffect(() => {
-    if (!divRef.current || mapRef.current) return
+    const container = divRef.current
+    if (!container || mapRef.current) return
+
+    // StrictMode mounts, unmounts and remounts this effect. The cleanup runs
+    // before the dynamic import resolves, so without this flag both pending
+    // imports called L.map() on the same div: "Map container is already
+    // initialized".
+    let cancelled = false
 
     import('leaflet').then(L => {
+      if (mapRef.current || !prepareMapContainer(container, cancelled)) return
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       delete (L.Icon.Default.prototype as any)._getIconUrl
       L.Icon.Default.mergeOptions({
@@ -61,7 +70,7 @@ export default function RNPIncidentMap({ reports, patrolZones, onSelectReport }:
         shadowUrl:     'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
       })
 
-      const map = L.map(divRef.current!, {
+      const map = L.map(container, {
         center: [-1.9403, 29.8739],
         zoom: 8,
         zoomControl: true,
@@ -80,13 +89,18 @@ export default function RNPIncidentMap({ reports, patrolZones, onSelectReport }:
       // long it takes to reach by car, bicycle or on foot.
       navRef.current = attachMapNavigation(L, map)
 
+      // Clicking an incident flies the camera down onto it, Google Earth style.
+      enableClickToFly(L, map)
+
       mapRef.current = map
       setMapReady(true)
     })
 
     return () => {
+      cancelled = true
       navRef.current?.destroy(); navRef.current = null
       mapRef.current?.remove(); mapRef.current = null
+      setMapReady(false)
     }
   }, [])
 
