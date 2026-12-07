@@ -266,7 +266,7 @@ export function SuspectDetailModal({
         const rows: PersonMediaRow[] = r.data ?? []
         const face = rows.find(m => m.is_primary && m.media_type === 'FACE') ?? rows.find(m => m.is_primary)
         if (!face) return setPhoto(null)
-        // Objects in the private Supabase bucket arrive with a short-lived signed
+        // Stored photographs (on this server, LocalMediaStore) arrive with a short-lived signed
         // URL. Locally-served files (bucket 'public-local') have none — their
         // storage_path is already a path under /public and is used directly.
         setPhoto(face.signed_url ?? face.storage_path ?? null)
