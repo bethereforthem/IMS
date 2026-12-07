@@ -207,7 +207,7 @@ export default function AdminHealthPage() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14px' }}>
               <span style={{ color: 'rgb(var(--c-slate-500))' }}>Provider</span>
-              <span style={{ color: 'rgb(var(--c-slate-400))' }}>Supabase (PostgreSQL)</span>
+              <span style={{ color: 'rgb(var(--c-slate-400))' }}>PostgreSQL (local server)</span>
             </div>
           </div>
         </div>
