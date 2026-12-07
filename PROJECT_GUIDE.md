@@ -213,6 +213,9 @@ Officer encounters a person in the field
 
 ### 5.4 Camera Edge Node Flow (Pi 4)
 
+> **Out of scope (2026-12-08).** Camera nodes, ANPR and other sensors are outside the project's scope (proposal, Group 4, December 2026, §1.3): GPS tracking is the only IoT function. The edge agent was removed; see `firmware/README.md` for the GPS field trackers that replace this section. Kept for history.
+
+
 1. The Pi 4 runs `node_agent.py` at the border post or checkpoint. It processes every 5th camera frame to manage CPU load.
 2. InsightFace (`buffalo_s` model for edge) extracts a 512-d face embedding from each detected face.
 3. The node checks its local `EmbeddingCache` (suspect embeddings synced from the server) using cosine similarity. If confidence ≥ 0.70, it packages the detection.
@@ -428,13 +431,13 @@ All testing uses the fictional sample database included in the system (`database
 
 | Role | Badge | Password | TOTP Secret |
 |---|---|---|---|
-| System Admin | SYS-ADM-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
-| NISS Director | NISS-DIR-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
-| RNP Patrol | RNP-PAT-006 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
-| RDF Border | RDF-BRD-003 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
-| RIB Investigator | RIB-INV-001 | Admin@IMS2026! | JBSWY3DPEHPK3PXP |
+| System Admin | SYS-ADM-001 | (set locally — not stored in git) | (enrolled per user) |
+| NISS Director | NISS-DIR-001 | (set locally — not stored in git) | (enrolled per user) |
+| RNP Patrol | RNP-PAT-006 | (set locally — not stored in git) | (enrolled per user) |
+| RDF Border | RDF-BRD-003 | (set locally — not stored in git) | (enrolled per user) |
+| RIB Investigator | RIB-INV-001 | (set locally — not stored in git) | (enrolled per user) |
 
-The password is `Admin@IMS2026!`, not the `IMS@Sample2026!` in the seed SQL:
+Test passwords are set locally and are not stored in git. The seed SQL's password is not the live one:
 `database/quick_fix_login.sql` reset every account's hash and is what the live
 Supabase project now holds. `node web/scripts/diagnose-login.js` reports each
 account's state and which known password its stored hash answers to;
@@ -503,6 +506,9 @@ Add TOTP secret to Google Authenticator or Microsoft Authenticator to generate v
 | Camera | **camera** | Front-camera face scan |
 
 ### 8.5 Edge Node (Raspberry Pi 4)
+
+> **Out of scope (2026-12-08).** Camera nodes, ANPR and other sensors are outside the project's scope (proposal, Group 4, December 2026, §1.3): GPS tracking is the only IoT function. The edge agent was removed; see `firmware/README.md` for the GPS field trackers that replace this section. Kept for history.
+
 
 | Component | Technology | Purpose |
 |---|---|---|
@@ -708,6 +714,9 @@ IMS/
 ---
 
 ## 12. IoT-Based Predictive and Reactive Intelligence
+
+> **Out of scope (2026-12-08).** Camera nodes, ANPR and other sensors are outside the project's scope (proposal, Group 4, December 2026, §1.3): GPS tracking is the only IoT function. The edge agent was removed; see `firmware/README.md` for the GPS field trackers that replace this section. Kept for history.
+
 
 This section describes the Internet of Things (IoT) layer of IMS v3.0 — the physical sensor network, the data pipelines it feeds, the predictive models that use that data to anticipate crimes before they happen, and the reactive forensic tools that help investigators locate and identify perpetrators after crimes are committed.
 
