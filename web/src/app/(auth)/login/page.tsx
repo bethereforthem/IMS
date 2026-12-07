@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
+import { peekReturnTo } from '@/lib/returnTo'
 import { useRouter } from 'next/navigation'
 import { useAuth, dashboardRoute } from '@/hooks/useAuth'
 import { useTranslation } from '@/components/shared/I18nProvider'
@@ -362,7 +363,7 @@ export default function LoginPage() {
       if (!payload) throw new Error('Invalid token')
       login(data.access_token, data.refresh_token, payload as unknown as Parameters<typeof login>[2])
       toast.success(t('login.granted', { name: String(payload.full_name) }))
-      router.push(dashboardRoute(String(payload.role) as Parameters<typeof dashboardRoute>[0]))
+      router.push(peekReturnTo() ?? dashboardRoute(String(payload.role) as Parameters<typeof dashboardRoute>[0]))
     } catch (err: unknown) {
       // Only a reply from the backend can say anything about the credentials. When the
       // request never got there, say exactly that instead of blaming the badge — the
