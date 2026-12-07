@@ -16,6 +16,7 @@ import rw.gov.ims.repository.FieldReportRepository;
 import rw.gov.ims.repository.IntelligenceEventRepository;
 import rw.gov.ims.repository.UserRepository;
 import rw.gov.ims.security.AuthPayload;
+import rw.gov.ims.storage.LocalMediaStore;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -62,13 +63,17 @@ public class FieldReportService {
     private final AuditService audit;
     private final ObjectMapper objectMapper;
 
+    private final LocalMediaStore media;
+
     public FieldReportService(FieldReportRepository reports,
                               IntelligenceEventRepository events,
                               AlertRepository alerts,
                               UserRepository users,
                               AlertRaiser alertRaiser,
                               AuditService audit,
-                              ObjectMapper objectMapper) {
+                              ObjectMapper objectMapper,
+                              LocalMediaStore media) {
+        this.media = media;
         this.reports = reports;
         this.events = events;
         this.alerts = alerts;
@@ -101,7 +106,7 @@ public class FieldReportService {
         Map<UUID, User> agents = loadAgents(page.getContent());
 
         List<Map<String, Object>> rows = page.getContent().stream()
-                .map(r -> toMap(r, agents.get(r.getAgentId())))
+                .map(r -> present(r, agents.get(r.getAgentId())))
                 .toList();
 
         return new ReportPage(rows, page.getTotalElements());
@@ -121,7 +126,7 @@ public class FieldReportService {
             throw ApiException.forbidden("Forbidden");
         }
 
-        return toMap(report, agent);
+        return present(report, agent);
     }
 
     // ------------------------------------------------------------------
@@ -312,7 +317,7 @@ public class FieldReportService {
                 .before(before).after(toMap(saved, null))
                 .context(ctx).save();
 
-        return toMap(saved, null);
+        return present(saved, null);
     }
 
     /** Soft close. The report is retained. */
@@ -412,6 +417,19 @@ public class FieldReportService {
         }
         return users.findAllById(ids).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity(), (a, b) -> a));
+    }
+
+    /**
+     * What a caller receives: attachments, stored as media:// references to files on
+     * this server, become short-lived signed links. The audit log keeps the references
+     * ({@link #toMap}), which do not expire.
+     */
+    private Map<String, Object> present(FieldReport r, User agent) {
+        Map<String, Object> m = toMap(r, agent);
+        if (r.getMediaUrls() != null) {
+            m.put("media_urls", java.util.Arrays.stream(r.getMediaUrls()).map(media::signedLink).toList());
+        }
+        return m;
     }
 
     private static Map<String, Object> toMap(FieldReport r, User agent) {
