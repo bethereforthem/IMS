@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { fieldReportsApi, type WebFieldReport } from '@/lib/api'
-import { supabase } from '@/lib/supabase'
 import { formatDistanceToNow, format } from 'date-fns'
 import {
   RefreshCw, X, Shield, AlertTriangle, CheckCircle,
@@ -338,15 +337,12 @@ export default function RDFIncidentsPage() {
 
   useEffect(() => { load() }, [load])
 
-  // Supabase Realtime — instant updates on new and changed reports, matching the
-  // NISS incidents pattern. The agent_location_pings subscription went with P08.
+  // Refresh from the platform's own backend every 15 s. This used to subscribe to
+  // Supabase Realtime, which sent every report change through a cloud service
+  // outside Rwanda; the data now never leaves the local server.
   useEffect(() => {
-    const ch = supabase
-      .channel('rdf-incidents-realtime')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'field_reports' }, () => load(true))
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'field_reports' }, () => load(true))
-      .subscribe()
-    return () => { supabase.removeChannel(ch) }
+    const id = setInterval(() => { if (!document.hidden) void load(true) }, 15_000)
+    return () => clearInterval(id)
   }, [load])
 
   const displayed = reports.filter(r => {
