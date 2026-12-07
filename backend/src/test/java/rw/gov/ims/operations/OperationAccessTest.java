@@ -9,6 +9,7 @@ import rw.gov.ims.operations.OpsLifecycle.Status;
 import rw.gov.ims.security.AuthPayload;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +188,85 @@ class OperationAccessTest {
             assertThat(OperationAccess.canEditObject(ribInvestigator, draft(), ribObject)).isTrue();
             assertThat(OperationAccess.canEditObject(ribInvestigator, draft(), rnpObject)).isFalse();
             assertThat(OperationAccess.canEditObject(rnpCommander, draft(), ribObject)).isTrue();
+        }
+    }
+
+    @Nested
+    class Collaborators {
+
+        private OpView sharedWith(AuthPayload who, String role) {
+            return draft().withCollaborators(Map.of(who.userId(), role));
+        }
+
+        @Test
+        void anInvitedOutsiderSeesThePlanAnUninvitedOneDoesNot() {
+            assertThat(OperationAccess.canSee(rdfCommander, draft())).isFalse();
+            assertThat(OperationAccess.canSee(rdfCommander, sharedWith(rdfCommander, OperationAccess.VIEWER))).isTrue();
+        }
+
+        @Test
+        void collaborationDoesNotLiftTheClearanceGate() {
+            OpView secret = op(Status.DRAFT, "RNP", List.of(), "SECRET", null, null);
+            AuthPayload rdfLow = user("RDF_COMMANDER", "RDF", "CONFIDENTIAL");
+            assertThat(OperationAccess.canSee(rdfLow,
+                    secret.withCollaborators(Map.of(rdfLow.userId(), OperationAccess.EDITOR)))).isFalse();
+        }
+
+        @Test
+        void aViewerCannotDrawAnEditorCan() {
+            assertThat(OperationAccess.canEditContent(rdfCommander, sharedWith(rdfCommander, OperationAccess.VIEWER)))
+                    .isFalse();
+            assertThat(OperationAccess.canEditContent(rdfCommander, sharedWith(rdfCommander, OperationAccess.EDITOR)))
+                    .isTrue();
+        }
+
+        @Test
+        void anEditorGrantDoesNotOverrideARoleThatCannotPlan() {
+            AuthPayload rdfReader = user("RNP_PATROL", "RDF", "TOP_SECRET");
+            assertThat(OperationAccess.canEditContent(rdfReader, sharedWith(rdfReader, OperationAccess.EDITOR)))
+                    .isFalse();
+        }
+
+        @Test
+        void aCollaboratorNeverGetsLifecycleActions() {
+            OpView submitted = op(Status.SUBMITTED, "RNP", List.of(), "CONFIDENTIAL", null, UUID.randomUUID())
+                    .withCollaborators(Map.of(rdfCommander.userId(), OperationAccess.EDITOR));
+            assertThat(OperationAccess.allowedActions(rdfCommander, submitted, false)).isEmpty();
+        }
+
+        @Test
+        void aCollaboratorSeesObjectsSharedWithTheWholeOperationButNotRestrictedOnes() {
+            OpView shared = sharedWith(rdfCommander, OperationAccess.VIEWER);
+            assertThat(OperationAccess.canSeeObject(rdfCommander, shared, new ObjView("RNP", null, "CONFIDENTIAL")))
+                    .isTrue();
+            assertThat(OperationAccess.canSeeObject(rdfCommander, shared, new ObjView("RNP", List.of("RIB"), "CONFIDENTIAL")))
+                    .isFalse();
+        }
+
+        @Test
+        void aCollaboratorCannotEditAnotherInstitutionsObjects() {
+            OpView shared = sharedWith(rdfCommander, OperationAccess.EDITOR);
+            assertThat(OperationAccess.canEditObject(rdfCommander, shared, new ObjView("RNP", null, "CONFIDENTIAL")))
+                    .isFalse();
+            assertThat(OperationAccess.canEditObject(rdfCommander, shared, new ObjView("RDF", null, "CONFIDENTIAL")))
+                    .isTrue();
+        }
+
+        @Test
+        void onlyTheLeadsPlannersOrTheCommanderManageSharing() {
+            assertThat(OperationAccess.canManageSharing(rnpCommander, draft())).isTrue();
+            assertThat(OperationAccess.canManageSharing(ribInvestigator, draft())).isFalse();
+            assertThat(OperationAccess.canManageSharing(rdfCommander, sharedWith(rdfCommander, OperationAccess.EDITOR)))
+                    .isFalse();
+            AuthPayload commander = user("RIB_INVESTIGATOR", "RIB", "SECRET");
+            OpView led = op(Status.DRAFT, "RNP", List.of("RIB"), "CONFIDENTIAL", commander.userId(), null);
+            assertThat(OperationAccess.canManageSharing(commander, led)).isTrue();
+        }
+
+        @Test
+        void nobodySharesAnArchivedPlan() {
+            OpView archived = op(Status.ARCHIVED, "RNP", List.of(), "CONFIDENTIAL", null, null);
+            assertThat(OperationAccess.canManageSharing(rnpCommander, archived)).isFalse();
         }
     }
 }
