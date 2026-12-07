@@ -65,6 +65,10 @@ export interface OpsMapHandle {
   mark(lat: number, lng: number): void
   /** Turn rotation handles on or off for the selected shape. Returns the new state. */
   toggleRotate(id: string): boolean
+  /** Show where the other people in the plan are pointing. */
+  setPeers(peers: { id: string; name: string; color: string; lat: number; lng: number }[]): void
+  /** Live GPS trackers committed to the operation. */
+  setTrackers(trackers: { id: string; name: string; kind: 'OFFICER' | 'VEHICLE'; color: string; lat: number; lng: number; outside: boolean }[]): void
 }
 
 interface Props {
@@ -124,6 +128,8 @@ export default function OpsMap(props: Props) {
   const gridRef = useRef<L.LayerGroup | null>(null)
   const toolLayerRef = useRef<L.LayerGroup | null>(null)
   const markRef = useRef<L.CircleMarker | null>(null)
+  const peerLayerRef = useRef<L.LayerGroup | null>(null)
+  const trackerLayerRef = useRef<L.LayerGroup | null>(null)
   // Callbacks change every render; handlers registered once read the latest through this.
   const propsRef = useRef(props)
   propsRef.current = props
@@ -152,6 +158,35 @@ export default function OpsMap(props: Props) {
       markRef.current = L.circleMarker([lat, lng], {
         radius: 12, color: '#f59e0b', weight: 3, fill: false, className: 'ops-mark',
       }).addTo(map)
+    },
+    setPeers(peers) {
+      const layer = peerLayerRef.current
+      if (!layer) return
+      layer.clearLayers()
+      for (const p of peers) {
+        L.circleMarker([p.lat, p.lng], {
+          radius: 6, color: '#ffffff', weight: 2, fillColor: p.color, fillOpacity: 1, interactive: false,
+        })
+          .bindTooltip(p.name, { permanent: true, direction: 'right', offset: [8, 0], className: 'ops-peer-label' })
+          .addTo(layer)
+      }
+    },
+    setTrackers(trackers) {
+      const layer = trackerLayerRef.current
+      if (!layer) return
+      layer.clearLayers()
+      for (const t of trackers) {
+        const ring = t.outside ? 'box-shadow:0 0 0 3px #ef4444;' : ''
+        L.marker([t.lat, t.lng], {
+          interactive: false, zIndexOffset: 1000,
+          icon: L.divIcon({
+            className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+            html: `<div style="width:26px;height:26px;border-radius:50%;background:${t.color};border:2px solid #fff;display:flex;align-items:center;justify-content:center;font-size:12px;${ring}">${t.kind === 'VEHICLE' ? '🚓' : '👮'}</div>`,
+          }),
+        })
+          .bindTooltip(t.name, { permanent: true, direction: 'right', offset: [14, 0], className: 'ops-peer-label' })
+          .addTo(layer)
+      }
     },
     toggleRotate(id) {
       const d = drawnRef.current.get(id)
@@ -187,6 +222,8 @@ export default function OpsMap(props: Props) {
 
     gridRef.current = L.layerGroup().addTo(map)
     toolLayerRef.current = L.layerGroup().addTo(map)
+    peerLayerRef.current = L.layerGroup().addTo(map)
+    trackerLayerRef.current = L.layerGroup().addTo(map)
 
     map.pm.setGlobalOptions({ snappable: true, snapDistance: 14, allowSelfIntersection: false })
     map.pm.setPathOptions({ color: '#2563eb', weight: 3 })
@@ -222,6 +259,8 @@ export default function OpsMap(props: Props) {
       .ops-text { background:none; border:none; font:700 14px/1.1 system-ui,sans-serif; white-space:nowrap; text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff; }
       .ops-grid-label { background:none; border:none; font:600 10px/1 'courier new',monospace; color:#0f172a; text-shadow:0 0 3px #fff,0 0 3px #fff; }
       .ops-measure { background:rgba(15,23,42,.9); color:#fde68a; border:1px solid #f59e0b; font:600 12px/1.3 system-ui,sans-serif; border-radius:4px; }
+      .ops-peer-label { background:rgba(15,23,42,.85); color:#f1f5f9; border:none; box-shadow:none; font:600 10px/1.2 system-ui,sans-serif; padding:1px 5px; border-radius:3px; white-space:nowrap; }
+      .ops-peer-label::before { display:none; }
       .ops-mark { animation: ops-mark-pulse 1.2s ease-out 3; }
       @keyframes ops-mark-pulse { 0%{stroke-opacity:1} 100%{stroke-opacity:.2} }
       .leaflet-container.ops-crosshair { cursor: crosshair; }
