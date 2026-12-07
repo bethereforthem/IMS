@@ -102,7 +102,11 @@ public final class OpsModels {
             @JsonProperty("can_edit") boolean canEdit,
             @JsonProperty("can_edit_operation") boolean canEditOperation,
             @JsonProperty("edit_mode") String editMode,
-            List<String> actions) {
+            List<String> actions,
+            /* May invite people and issue share links. */
+            @JsonProperty("can_share") boolean canShare,
+            /* MEMBER (through the institution), VIEWER or EDITOR (a named collaborator). */
+            String access) {
     }
 
     public record Plan(
