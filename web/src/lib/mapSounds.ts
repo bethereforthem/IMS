@@ -1,17 +1,18 @@
 'use client'
 
-// The Morse `sos` tone was removed with the officer-rescue subsystem (P08).
-// `offline` stays — it is the camera-node offline tone, not the agent one.
-export type MapSoundType = 'criminal' | 'suspect' | 'offline' | 'intrusion'
+// `sos` is the field-tracker SOS button (GPS trackers, 20261208); `offline` is a
+// tracker that stopped reporting.
+export type MapSoundType = 'criminal' | 'suspect' | 'offline' | 'intrusion' | 'sos'
 
-// Higher number = more critical — intrusion is highest (security breach)
+// Higher number = more critical — intrusion is highest (security breach), then an
+// officer pressing SOS.
 const PRIORITY: Record<MapSoundType, number> = {
-  intrusion: 10, criminal: 3, suspect: 2, offline: 1,
+  intrusion: 10, sos: 9, criminal: 3, suspect: 2, offline: 1,
 }
 
 // Gap between pattern repetitions (ms)
 const REPEAT_GAP: Record<MapSoundType, number> = {
-  intrusion: 300, criminal: 700, suspect: 1200, offline: 1500,
+  intrusion: 300, sos: 600, criminal: 700, suspect: 1200, offline: 1500,
 }
 
 // ── Singleton AudioContext ─────────────────────────────────────────────────
@@ -53,6 +54,25 @@ function playSingle(type: MapSoundType): number {
         t += 0.19
       }
       t += 0.04
+    }
+    return Math.ceil((t - t0) * 1000) + 40
+  }
+
+  if (type === 'sos') {
+    // Morse SOS (··· ——— ···) at 880 Hz: unmistakable, and nothing else uses it.
+    let t = t0
+    const unit = 0.09
+    for (const len of [1, 1, 1, 3, 3, 3, 1, 1, 1]) {
+      const o = ac.createOscillator(), g = ac.createGain()
+      o.connect(g); g.connect(ac.destination)
+      o.type = 'square'
+      o.frequency.value = 880
+      g.gain.setValueAtTime(0, t)
+      g.gain.linearRampToValueAtTime(0.35, t + 0.01)
+      g.gain.setValueAtTime(0.35, t + unit * len - 0.01)
+      g.gain.linearRampToValueAtTime(0, t + unit * len)
+      o.start(t); o.stop(t + unit * len + 0.01)
+      t += unit * len + unit
     }
     return Math.ceil((t - t0) * 1000) + 40
   }
