@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect } from 'react'
-import { useRouter } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { DashboardShell } from '@/components/shared/DashboardShell'
 import { hasPermission, dashboardRouteForRole } from '@/lib/rbac'
 import { buildNav } from '@/lib/nav'
+import { rememberReturnTo } from '@/lib/returnTo'
 
 // ---------------------------------------------------------------------------
 // Operations planning map: a shared workspace, like Crime Mapping.
@@ -18,13 +19,15 @@ import { buildNav } from '@/lib/nav'
 export default function OperationsLayout({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const router = useRouter()
+  const pathname = usePathname()
   const allowed = !!user && hasPermission(user.role, 'ops:read')
 
   useEffect(() => {
     if (loading) return
-    if (!user) { router.replace('/login'); return }
+    // A share link opened before signing in comes back here after login.
+    if (!user) { rememberReturnTo(pathname); router.replace('/login'); return }
     if (!allowed) router.replace(dashboardRouteForRole(user.role))
-  }, [user, loading, allowed, router])
+  }, [user, loading, allowed, router, pathname])
 
   if (loading || !user || !allowed) return null
 
