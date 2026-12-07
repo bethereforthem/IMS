@@ -2,33 +2,30 @@
 
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
-import { formatDistanceToNow, format } from 'date-fns'
 import type { IntelligenceEvent } from '@/types'
 import { alarmManager, type MapSoundType } from '@/lib/mapSounds'
 import { alertSignalIconHtml, alertSignalPopupHtml, alertEventSoundType, alertEventSeverity } from '@/lib/mapAlertUtils'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
+import { prepareMapContainer, enableClickToFly } from '@/lib/mapFocus'
 
 type LayerGroup = { clearLayers: () => void; addTo: (m: unknown) => unknown }
 
+// The CCTV detection layer went with the camera nodes: cameras are out of the
+// project's scope (proposal §1.3 — GPS tracking is the only IoT function).
 interface Props {
-  events: IntelligenceEvent[]
   alertEvents?: IntelligenceEvent[]
-  showDetections?: boolean
 }
 
-export default function BorderMap({ events, alertEvents = [], showDetections = true }: Props) {
+export default function BorderMap({ alertEvents = [] }: Props) {
   const mapRef          = useRef<unknown>(null)
   const divRef          = useRef<HTMLDivElement>(null)
   const containerRef    = useRef<HTMLDivElement>(null)
-  const detectLayerRef  = useRef<LayerGroup | null>(null)
   const alertLayerRef   = useRef<LayerGroup | null>(null)
   const navRef          = useRef<MapNavHandle | null>(null)
 
   // Alarm tracking
   const registeredRef = useRef<Set<string>>(new Set())
-  const evSeenRef     = useRef<Set<string>>(new Set())
-  const evFirstRef    = useRef(true)
   const alertSeenRef  = useRef<Set<string>>(new Set())
   const alertFirstRef = useRef(true)
 
@@ -43,20 +40,6 @@ export default function BorderMap({ events, alertEvents = [], showDetections = t
     window.addEventListener('ims-alarm', h)
     return () => window.removeEventListener('ims-alarm', h)
   }, [])
-
-  // ── Detection event alarms ─────────────────────────────────────────────────
-  useEffect(() => {
-    if (evFirstRef.current) { evFirstRef.current = false; events.forEach(ev => evSeenRef.current.add(ev.id)); return }
-    events.forEach(ev => {
-      if (!evSeenRef.current.has(ev.id)) {
-        evSeenRef.current.add(ev.id)
-        const key = `ev-${ev.id}`
-        alarmManager.register(key, ev.criminal_record_found ? 'criminal' : 'suspect')
-        registeredRef.current.add(key)
-      }
-    })
-  }, [events])
-
 
   // ── Alert event alarms ─────────────────────────────────────────────────────
   useEffect(() => {
@@ -90,10 +73,13 @@ export default function BorderMap({ events, alertEvents = [], showDetections = t
 
   // ── Map initialisation — runs ONCE ─────────────────────────────────────────
   useEffect(() => {
-    if (!divRef.current || mapRef.current) return
+    const container = divRef.current
+    if (!container || mapRef.current) return
+    // Cleanup can run before the dynamic import resolves (StrictMode remount).
+    let cancelled = false
 
     import('leaflet').then((L) => {
-      if (!divRef.current || mapRef.current) return
+      if (mapRef.current || !prepareMapContainer(container, cancelled)) return
 
       if (!document.getElementById('ims-border-map-css')) {
         const s = document.createElement('style')
@@ -114,22 +100,18 @@ export default function BorderMap({ events, alertEvents = [], showDetections = t
         document.head.appendChild(s)
       }
 
-      const map = L.map(divRef.current, { center: [-1.9403, 29.8739], zoom: 8, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 100 })
+      const map = L.map(container, { center: [-1.9403, 29.8739], zoom: 8, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 100 })
       mapRef.current = map
 
       // Shared across every dashboard map — see lib/mapBaseLayers.ts.
       const { layers: baseLayers, initialLayer } = createBaseLayers(L)
       initialLayer.addTo(map)
 
-      const detectLayer = L.layerGroup(); if (showDetections) detectLayer.addTo(map)
-      const alertLayer  = L.layerGroup().addTo(map)
-
-      detectLayerRef.current = detectLayer as unknown as LayerGroup
-      alertLayerRef.current  = alertLayer  as unknown as LayerGroup
+      const alertLayer = L.layerGroup().addTo(map)
+      alertLayerRef.current = alertLayer as unknown as LayerGroup
 
       L.control.layers(baseLayers, {
-        '⚠️ CCTV Detections': detectLayer,
-        '🔔 Alert Signals':    alertLayer,
+        '🔔 Alert Signals': alertLayer,
       }, { position: 'topright', collapsed: false }).addTo(map)
 
       L.control.scale({ position: 'bottomleft', metric: true, imperial: false }).addTo(map)
@@ -137,41 +119,21 @@ export default function BorderMap({ events, alertEvents = [], showDetections = t
       // Search + driving directions (multi-waypoint routing, distance, ETA)
       navRef.current = attachMapNavigation(L, map)
 
+      // Clicking an alert flies the camera down onto it, Google Earth style.
+      enableClickToFly(L, map)
+
       setMapReady(true)
     })
 
     return () => {
+      cancelled = true
+      setMapReady(false)
       navRef.current?.destroy(); navRef.current = null
       if (mapRef.current) { (mapRef.current as { remove: () => void }).remove(); mapRef.current = null }
-      detectLayerRef.current = null; alertLayerRef.current = null
+      alertLayerRef.current = null
     }
   }, []) // ← empty deps
 
-
-  // ── Detection layer ────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!mapReady) return
-    const layer = detectLayerRef.current; if (!layer) return
-    import('leaflet').then((L) => {
-      layer.clearLayers()
-      events.forEach(ev => {
-        if (ev.location_lat == null || ev.location_lng == null) return
-        const color  = ev.criminal_record_found ? '#ef4444' : '#ea580c'
-        const border = ev.criminal_record_found ? '#dc2626' : '#c2410c'
-        ;(L.circleMarker([ev.location_lat, ev.location_lng], { radius: 8, fillOpacity: 0.75, fillColor: color, color: border, weight: 2 })
-          .bindPopup(`
-            <div style="min-width:160px;font-size:12px;padding:2px;font-family:system-ui">
-              <div style="font-weight:700;font-size:13px;margin-bottom:4px">${ev.suspect_name ?? 'Unknown Subject'}</div>
-              ${ev.camera_node_id ? `<div style="font-family:'Courier New',monospace;color:rgb(var(--c-slate-500));margin-bottom:4px">${ev.camera_node_id}</div>` : ''}
-              ${ev.confidence_score != null ? `<div style="color:#f97316;font-weight:600">Confidence: ${(ev.confidence_score * 100).toFixed(1)}%</div>` : ''}
-              ${ev.criminal_record_found ? `<div style="color:#ef4444;font-weight:700;margin-top:4px">⚠ Record Found</div>` : ''}
-              ${ev.location_description ? `<div style="color:rgb(var(--c-slate-500));margin-top:4px">${ev.location_description}</div>` : ''}
-              <div style="color:rgb(var(--c-slate-400));font-size:10px;margin-top:4px">${format(new Date(ev.created_at), 'yyyy-MM-dd HH:mm')}</div>
-            </div>
-          `, { maxWidth: 260 }) as unknown as { addTo: (g: unknown) => void }).addTo(layer)
-      })
-    })
-  }, [events, mapReady])
 
   // ── Alert signals layer ────────────────────────────────────────────────────
   useEffect(() => {
@@ -189,9 +151,12 @@ export default function BorderMap({ events, alertEvents = [], showDetections = t
   }, [alertEvents, mapReady])
 
   const alarmLabel =
+    alarm.type === 'sos'      ? '🆘 SOS — OFFICER'    :
     alarm.type === 'criminal' ? '⚠ CRIMINAL RECORD'  :
-    alarm.type === 'suspect'  ? '◉ SUSPECT ALERT'    : '⚡ NODE OFFLINE'
+    alarm.type === 'suspect'  ? '◉ SUSPECT ALERT'    :
+    alarm.type === 'intrusion' ? '⛔ SECURITY ALERT'  : '⚡ TRACKER OFFLINE'
   const alarmColor =
+    alarm.type === 'sos'      ? '#ef4444' :
     alarm.type === 'criminal' ? '#fb923c' :
     alarm.type === 'suspect'  ? '#fbbf24' : '#94a3b8'
 
