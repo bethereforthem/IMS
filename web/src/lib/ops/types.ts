@@ -147,6 +147,10 @@ export interface Capabilities {
   can_edit_operation: boolean
   edit_mode: EditMode
   actions: OpAction[]
+  /** May invite people and issue share links. */
+  can_share: boolean
+  /** Through the institution, or as a named collaborator. */
+  access: 'MEMBER' | CollabRole
 }
 
 export interface Plan {
@@ -222,4 +226,105 @@ export function toInput(o: MapObject, withBaseRev = true): ObjectInput {
     releasable_to: o.releasable_to,
     ...(withBaseRev ? { base_rev: o.rev } : {}),
   }
+}
+
+// ── Sharing and collaboration (CollaborationController.java) ─────────────────
+
+export type CollabRole = 'VIEWER' | 'EDITOR'
+
+export interface Collaborator {
+  user_id: string
+  full_name: string
+  badge_number: string
+  institution: string
+  role: CollabRole
+  via: 'INVITE' | 'LINK'
+  added_at: string
+  added_by_name: string | null
+}
+
+export interface Invitation {
+  id: string
+  operation_id: string
+  invitee_id: string
+  invitee_name: string
+  invitee_badge: string
+  invitee_institution: string
+  role: CollabRole
+  message: string | null
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'REVOKED'
+  invited_by: string
+  invited_by_name: string
+  created_at: string
+  expires_at: string
+}
+
+export interface MyInvitation {
+  id: string
+  operation_id: string
+  code_name: string
+  op_type: string
+  op_status: OpStatus
+  lead_institution: string
+  classification: Classification
+  role: CollabRole
+  message: string | null
+  invited_by_name: string
+  invited_by_institution: string
+  created_at: string
+  expires_at: string
+}
+
+export interface ShareLink {
+  id: string
+  role: CollabRole
+  label: string | null
+  max_uses: number
+  use_count: number
+  expires_at: string
+  created_at: string
+  created_by_name: string
+  last_used_at: string | null
+  locked_until: string | null
+}
+
+/** The token and key are only ever returned here, once. */
+export interface CreatedLink {
+  link: ShareLink
+  token: string
+  key: string
+}
+
+export interface Sharing {
+  collaborators: Collaborator[]
+  invitations: Invitation[]
+  links: ShareLink[]
+  can_manage: boolean
+}
+
+export type IneligibleReason = 'MEMBER' | 'COLLABORATOR' | 'ROLE' | 'CLEARANCE'
+
+export interface Candidate {
+  user_id: string
+  full_name: string
+  badge_number: string
+  institution: string
+  eligible: boolean
+  can_edit: boolean
+  reason: IneligibleReason | null
+}
+
+export interface Peer {
+  user_id: string
+  full_name: string
+  institution: string
+  lat: number | null
+  lng: number | null
+  selected_id: string | null
+  last_seen: string
+}
+
+export interface Presence {
+  plan_version: number
+  peers: Peer[]
 }
