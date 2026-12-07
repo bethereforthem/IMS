@@ -27,6 +27,8 @@ const SRC_TAG_INST: Record<string, KnownInstitution | null> = {
   NID_MANUAL:        null,
   SYSTEM_ALERT:      null,
   OFFICER_NID_CHECK: null,
+  // A tracker alert names its own institution in the targets; no single source.
+  GPS_TRACKER:       null,
 }
 
 export function alertSourceInstitution(alert: Alert): KnownInstitution | null {
