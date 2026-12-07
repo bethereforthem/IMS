@@ -1,5 +1,4 @@
 import type { NextRequest } from 'next/server'
-import Anthropic from '@anthropic-ai/sdk'
 import { withAuth, apiError, apiSuccess } from '@/lib/api-middleware'
 import { HELP_TOPICS } from '@/lib/help-knowledge'
 import { en } from '@/lib/i18n'
@@ -8,16 +7,17 @@ import { en } from '@/lib/i18n'
  * /api/help — layer 3 of the help assistant: free-form questions a keyword
  * list and a chart intent cannot anticipate.
  *
- * The model runs LOCALLY by default. The route probes OpenAI-compatible
- * servers on this machine — Ollama (11434), LM Studio (1234), llama.cpp
- * (8081) — takes the first that answers, and asks it. No question ever leaves
- * the machine unless this deployment has deliberately configured an
- * ANTHROPIC_API_KEY, which is checked last. When no model is reachable the
- * route answers 503 and the client falls back to its reviewed knowledge base:
- * an officer must never see a model error for asking how to use the system.
+ * The model runs LOCALLY, always. The route probes OpenAI-compatible servers
+ * on this machine — Ollama (11434), LM Studio (1234), llama.cpp (8081) — takes
+ * the first that answers, and asks it. There is no hosted fallback: no question
+ * leaves the machine (data residency, Law N° 058/2021). When no local model is
+ * reachable the route answers 503 and the client falls back to its reviewed
+ * knowledge base: an officer must never see a model error for asking how to use
+ * the system.
  *
- * `HELP_LOCAL_LLM_URL` overrides the probe list (comma-separated base URLs),
- * `HELP_LOCAL_LLM_MODEL` pins the model id when a server exposes several.
+ * `HELP_LOCAL_LLM_URL` overrides the probe list (comma-separated base URLs, on
+ * this machine only — anything else is ignored), `HELP_LOCAL_LLM_MODEL` pins the
+ * model id when a server exposes several.
  *
  * Guarded by `withAuth`, so an unauthenticated caller cannot use this as a
  * free proxy to whatever is listening locally, and `question` is bounded so it
@@ -56,6 +56,16 @@ ${knowledgeGuide()}
 interface LocalReply {
   answer: string
   provider: string
+}
+
+/** True for a URL on this machine (127.0.0.0/8, ::1, localhost). */
+function isLoopback(base: string): boolean {
+  try {
+    const host = new URL(base).hostname.replace(/^\[|\]$/g, '')
+    return host === 'localhost' || host === '::1' || /^127\./.test(host)
+  } catch {
+    return false
+  }
 }
 
 async function withTimeout<T>(ms: number, run: (signal: AbortSignal) => Promise<T>): Promise<T> {
@@ -132,36 +142,15 @@ export const POST = withAuth(async (req: NextRequest) => {
   const system = systemPrompt(locale)
 
   // ── Tier 1: a model on this machine ──────────────────────────────────────
-  const configured = process.env.HELP_LOCAL_LLM_URL
+  // Only loopback addresses: a configured URL can never send questions elsewhere.
+  const configured = (process.env.HELP_LOCAL_LLM_URL
     ? process.env.HELP_LOCAL_LLM_URL.split(',').map(s => s.trim()).filter(Boolean)
-    : DEFAULT_BASES
+    : DEFAULT_BASES).filter(isLoopback)
   for (const base of configured) {
     const local = await askLocal(base, system, question)
     if (local) return apiSuccess({ answer: local.answer, local: true, provider: local.provider })
   }
 
-  // ── Tier 2: a hosted model, only if this deployment configured one ──────
-  const apiKey = process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN
-  if (apiKey) {
-    try {
-      const client = new Anthropic({ apiKey, timeout: 8000, maxRetries: 0 })
-      const message = await client.messages.create({
-        model: 'claude-sonnet-4-6',
-        max_tokens: 400,
-        system,
-        messages: [{ role: 'user', content: question }],
-      })
-      const text = message.content
-        .filter(block => block.type === 'text')
-        .map(block => block.text)
-        .join(' ')
-        .trim()
-      if (text) return apiSuccess({ answer: text, local: false, provider: 'anthropic' })
-    } catch {
-      console.error(`[help] hosted model failed (locale=${locale}, q=${question.length} chars)`)
-    }
-  }
-
-  // ── Tier 3: nothing reachable — the client's knowledge base answers ─────
+  // ── Tier 2: nothing reachable — the client's knowledge base answers ─────
   return apiError('assistant unavailable', 503)
 })
