@@ -61,21 +61,18 @@ export interface IntelReportInput {
 }
 
 const NAVY = '#0f172a'
+const TEAL = '#0e7490'
 const MUTED = '#64748b'
 const RULE = '#cbd5e1'
 
+/** Teal tab + ink heading: the intelligence product's own section style. */
 function sectionHeading(text: string): Obj {
   return {
-    text: text.toUpperCase(),
-    style: 'section',
-    margin: [0, 14, 0, 4],
-  }
-}
-
-function rule(): Obj {
-  return {
-    canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.7, lineColor: RULE }],
-    margin: [0, 0, 0, 6],
+    margin: [0, 14, 0, 5],
+    columns: [
+      { width: 4, canvas: [{ type: 'rect', x: 0, y: 1, w: 4, h: 12, color: TEAL }] },
+      { width: '*', text: text.toUpperCase(), style: 'section', margin: [6, 0, 0, 0] },
+    ],
   }
 }
 
@@ -156,8 +153,15 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
   const { getPdfMake } = await import('./pdf-fonts')
   const { pdfMake, font } = await getPdfMake()
   const pdfChrome = await import('./pdf-chrome')
+  const sec = await import('./pdf-security')
 
   const subject = input.subject
+  const seal = await sec.sealDocument({
+    docType: 'INTEL_REPORT',
+    reference: input.report_number,
+    classification: input.classification,
+    content: input,
+  })
   const grouped = groupNodes(input.nodes, subject.id)
   const direct = input.edges.filter(e => e.confidence === 'DIRECT')
   const inferred = input.edges.filter(e => e.confidence === 'INFERRED')
@@ -166,17 +170,44 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
   const content: Obj[] = []
 
   // ── 1. Report information ────────────────────────────────────────────────
+  // Cover — a dark analytical masthead, then this document's own guilloché
+  // band and the verification panel.
   content.push(
-    { text: 'REPUBLIC OF RWANDA', style: 'org', alignment: 'center' },
-    { text: 'INTELLIGENCE MANAGEMENT SYSTEM', style: 'org2', alignment: 'center' },
-    { text: 'INTELLIGENCE REPORT', style: 'title', alignment: 'center', margin: [0, 6, 0, 2] },
     {
-      text: input.classification.replace(/_/g, ' '),
-      style: 'classification',
-      alignment: 'center',
-      margin: [0, 0, 0, 10],
+      table: {
+        widths: ['*', 'auto'],
+        body: [[
+          {
+            stack: [
+              { text: 'REPUBLIC OF RWANDA', fontSize: 8, bold: true, color: '#94a3b8', characterSpacing: 2.5 },
+              { text: 'INTELLIGENCE MANAGEMENT SYSTEM', fontSize: 8, color: '#67e8f9', characterSpacing: 1.5, margin: [0, 2, 0, 8] },
+              { text: 'INTELLIGENCE REPORT', fontSize: 22, bold: true, color: '#ffffff', characterSpacing: 1 },
+              { canvas: [{ type: 'rect', x: 0, y: 0, w: 70, h: 3, color: TEAL }], margin: [0, 6, 0, 6] },
+              { text: `${subject.label} · ${ENTITY_LABEL[subject.type] ?? subject.type}`, fontSize: 10, color: '#e2e8f0' },
+            ],
+          },
+          {
+            stack: [
+              { text: 'REPORT NO.', fontSize: 7, bold: true, color: '#94a3b8', alignment: 'right', characterSpacing: 1.5 },
+              { text: input.report_number, fontSize: 12, bold: true, color: '#ffffff', alignment: 'right', margin: [0, 2, 0, 10] },
+              {
+                table: { body: [[{ text: input.classification.replace(/_/g, ' '), fontSize: 9, bold: true, color: '#ffffff', fillColor: '#b91c1c', characterSpacing: 1.5 }]] },
+                layout: { hLineWidth: () => 0, vLineWidth: () => 0, paddingLeft: () => 8, paddingRight: () => 8, paddingTop: () => 3, paddingBottom: () => 3 },
+                alignment: 'right',
+              },
+              { text: dateTime(input.created_at), fontSize: 8, color: '#94a3b8', alignment: 'right', margin: [0, 8, 0, 0] },
+            ],
+          },
+        ]],
+      },
+      layout: {
+        hLineWidth: () => 0, vLineWidth: () => 0,
+        fillColor: () => NAVY,
+        paddingLeft: () => 18, paddingRight: () => 18, paddingTop: () => 16, paddingBottom: () => 16,
+      },
     },
-    rule(),
+    { ...sec.guillocheBand(seal, 515, 22), margin: [0, 0, 0, 10] },
+    sec.verificationPanel(seal, font),
     sectionHeading('1. Report information'),
     keyValueTable([
       ['Report number', input.report_number],
@@ -417,6 +448,7 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
           ]),
         ],
       },
+      sec.compactSeal(seal),
       {
         width: 190,
         stack: [
@@ -446,7 +478,10 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
       title: `Intelligence Report ${input.report_number}`,
       author: input.investigator.full_name,
       subject: `Intelligence analysis — ${subject.label}`,
+      keywords: seal.registered ? `verification ${seal.code} ${seal.hash}` : `unregistered ${seal.hash}`,
     },
+    background: sec.pageBackground(seal),
+    watermark: sec.watermark(seal, font),
     // The running head used to end in this report's own classification field.
     // The banner states the marking now, and two different words in the same
     // strip — "RESTRICTED" beside "SECRET" — would be worse than either. The
@@ -471,6 +506,7 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
               text: `${input.investigator.full_name} · ${input.investigator.badge_number} · ${input.investigator.institution}`,
               style: 'runningFoot',
             },
+            { text: sec.footerVerifyLine(seal), style: 'runningFoot', bold: true, color: seal.registered ? TEAL : '#b91c1c', alignment: 'center', width: 'auto' },
             { text: `Page ${currentPage} of ${pageCount}`, style: 'runningFoot', alignment: 'right' },
           ],
         },
@@ -483,7 +519,7 @@ export async function generateIntelReportPdf(input: IntelReportInput): Promise<v
       org2: { fontSize: 8, color: MUTED, characterSpacing: 1 },
       title: { fontSize: 17, bold: true },
       classification: { fontSize: 10, bold: true, color: '#b91c1c', characterSpacing: 2 },
-      section: { fontSize: 10.5, bold: true, color: NAVY, characterSpacing: 0.6 },
+      section: { fontSize: 10.5, bold: true, color: NAVY, characterSpacing: 0.8 },
       subsection: { fontSize: 9.5, bold: true, color: '#334155' },
       label: { fontSize: 8, bold: true, color: MUTED },
       value: { fontSize: 9, color: NAVY },
