@@ -43,7 +43,7 @@ public class IntelReportService {
 
     private static final String MISSING_TABLE_MESSAGE =
             "The intelligence report store is not available. "
-                    + "Apply database/intelligence_layer_migration.sql in Supabase.";
+                    + "Apply database/intelligence_layer_migration.sql to the local database with psql.";
 
     private static final List<String> CLASSIFICATION_ORDER =
             List.of("UNCLASSIFIED", "CONFIDENTIAL", "SECRET", "TOP_SECRET");
