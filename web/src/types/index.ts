@@ -18,7 +18,7 @@ export type ClearanceLevel = 'TOP_SECRET' | 'SECRET' | 'CONFIDENTIAL' | 'UNCLASS
 
 export type SourceTag =
   | 'CCTV_NODE' | 'FACE_SCAN' | 'NID_SCAN' | 'NID_MANUAL'
-  | 'INTERPOL_FEED' | 'PARTNER_QUERY' | 'OFFICER_REPORT' | 'SYSTEM_ALERT'
+  | 'INTERPOL_FEED' | 'PARTNER_QUERY' | 'OFFICER_REPORT' | 'SYSTEM_ALERT' | 'GPS_TRACKER'
 
 export type SuspectStatus =
   | 'WANTED' | 'ACTIVE' | 'IN_CUSTODY' | 'ARRESTED'
