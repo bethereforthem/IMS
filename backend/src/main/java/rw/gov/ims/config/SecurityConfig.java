@@ -97,6 +97,9 @@ public class SecurityConfig {
                                 // with the same sentence. See PasswordResetRequestService.
                                 "/api/v1/auth/password-reset-request").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
+                        // What the QR code on an exported PDF opens. The scanner has no
+                        // account; the answer identifies the document, never its content.
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/public/verify/*").permitAll()
                         // The API description is NOT public. It enumerates every endpoint and
                         // the permission each one requires — a map of the attack surface and of
                         // which role reaches which classified material. The web app's own
