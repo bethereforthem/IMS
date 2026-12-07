@@ -328,6 +328,7 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
   const { getPdfMake } = await import('./pdf-fonts')
   const { pdfMake, font: documentFont } = await getPdfMake()
   const pdfChrome = await import('./pdf-chrome')
+  const sec = await import('./pdf-security')
 
   const { caseInfo, report, investigator, signatureDataUrl } = opts
   const {
@@ -357,91 +358,92 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
   const safeStr = (v: string | undefined | null) =>
     (v ?? '').replace(/_/g, ' ').trim() || ''
 
+  // Register the export and get its QR code before anything is laid out: the
+  // code and the content fingerprint appear on the cover, in every footer and
+  // beside the signature.
+  const seal = await sec.sealDocument({
+    docType: 'INVESTIGATION_REPORT',
+    reference: caseRef,
+    classification: clearance,
+    content: { caseInfo, report, investigator, signed: !!signatureDataUrl },
+  })
+  const GOLD = seal.theme.accent
+
   const content: Obj[] = []
 
-  // ── Cover / Document Header ──────────────────────────────────────────────────
+  // ── Cover — the dossier ──────────────────────────────────────────────────────
+  // Left-aligned masthead beside a navy RIB monogram, on a guilloché band drawn
+  // from this document's own fingerprint: no two exports share a cover.
+  const badge = (label: string, fg: string, bg: string, border: string): Obj => ({
+    width: 'auto',
+    table: { body: [[{ text: label, fontSize: 8, bold: true, color: fg, fillColor: bg, characterSpacing: 0.6 }]] },
+    layout: {
+      hLineWidth: () => 1, vLineWidth: () => 1,
+      hLineColor: () => border, vLineColor: () => border,
+      paddingTop: () => 3, paddingBottom: () => 3, paddingLeft: () => 9, paddingRight: () => 9,
+    },
+  })
+
   content.push({
-    margin: [0, 0, 0, 24],
+    margin: [0, 0, 0, 18],
     stack: [
-      // Top accent bar (thick + thin)
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 4, lineColor: NAVY }] },
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1, lineColor: NAVY }], margin: [0, 5, 0, 16] },
+      sec.guillocheBand(seal, 515, 30),
+      {
+        margin: [0, 14, 0, 0],
+        columns: [
+          {
+            width: 74,
+            table: {
+              widths: [74],
+              body: [[{
+                stack: [
+                  { text: 'RIB', fontSize: 24, bold: true, color: '#FFFFFF', alignment: 'center', characterSpacing: 2 },
+                  { canvas: [{ type: 'line', x1: 14, y1: 0, x2: 54, y2: 0, lineWidth: 1, lineColor: GOLD }], margin: [0, 3, 0, 3] },
+                  { text: 'CID', fontSize: 8, bold: true, color: GOLD, alignment: 'center', characterSpacing: 3 },
+                ],
+                fillColor: NAVY,
+              }]],
+            },
+            layout: {
+              hLineWidth: () => 0, vLineWidth: () => 0,
+              paddingTop: () => 12, paddingBottom: () => 12, paddingLeft: () => 0, paddingRight: () => 0,
+            },
+          },
+          {
+            width: '*',
+            margin: [16, 2, 0, 0],
+            stack: [
+              { text: 'REPUBLIC OF RWANDA', fontSize: 8.5, bold: true, characterSpacing: 2.5, color: GOLD },
+              { text: 'RWANDA INVESTIGATION BUREAU', fontSize: 16, bold: true, color: NAVY, margin: [0, 3, 0, 1] },
+              { text: 'Criminal Investigation Department', fontSize: 9, color: '#64748b' },
+              { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 160, y2: 0, lineWidth: 2, lineColor: GOLD }], margin: [0, 8, 0, 0] },
+            ],
+          },
+        ],
+      },
 
-      { text: 'REPUBLIC OF RWANDA', fontSize: 9, bold: true, characterSpacing: 2, alignment: 'center', color: '#555555' },
-      { text: 'RWANDA INVESTIGATION BUREAU', fontSize: 15, bold: true, alignment: 'center', color: NAVY, margin: [0, 5, 0, 3] },
-      { text: 'Criminal Investigation Department', fontSize: 9, italics: true, alignment: 'center', color: '#777777', margin: [0, 0, 0, 16] },
+      { text: 'CRIMINAL INVESTIGATION REPORT', fontSize: 21, bold: true, characterSpacing: 0.8, color: NAVY, margin: [0, 22, 0, 4] },
+      ...(title ? [{ text: title, fontSize: 12.5, color: '#1f2937', margin: [0, 0, 0, 4] as [number, number, number, number] }] : []),
+      {
+        text: [
+          { text: 'CASE REF  ', fontSize: 8, bold: true, color: GOLD, characterSpacing: 1.5 },
+          { text: caseRef || '(Draft — Not Yet Submitted)', fontSize: 11, bold: true, color: '#111827', characterSpacing: 0.5 },
+        ],
+        margin: [0, 2, 0, 12],
+      },
 
-      // Thin centre rule
-      { canvas: [{ type: 'line', x1: 100, y1: 0, x2: 415, y2: 0, lineWidth: 0.6, lineColor: '#aaaaaa' }], margin: [0, 0, 0, 16] },
-
-      // Report type title
-      { text: 'CRIMINAL INVESTIGATION REPORT', fontSize: 19, bold: true, alignment: 'center', characterSpacing: 1, color: '#000000', margin: [0, 0, 0, 8] },
-
-      // Case title (when present)
-      ...(title ? [{ text: title, fontSize: 12, alignment: 'center', color: '#222222', margin: [0, 0, 0, 6] as [number,number,number,number] }] : []),
-
-      // Case reference
-      { text: caseRef || '(Draft — Not Yet Submitted)', fontSize: 10, bold: true, alignment: 'center', color: '#333333', characterSpacing: 0.5, margin: [0, 0, 0, 14] },
-
-      // Classification + category badges
       {
         columns: [
-          { width: '*', text: '' },
-          {
-            width: 'auto',
-            table: {
-              body: [[{
-                text: `  ${clearance || 'CONFIDENTIAL'}  `,
-                fontSize: 8.5, bold: true, color: '#b00000', fillColor: '#fff2f2',
-              }]],
-            },
-            layout: {
-              hLineWidth: () => 1, vLineWidth: () => 1,
-              hLineColor: () => '#cc0000', vLineColor: () => '#cc0000',
-              paddingTop: () => 4, paddingBottom: () => 4,
-              paddingLeft: () => 10, paddingRight: () => 10,
-            },
-          },
-          { width: 14, text: '' },
-          {
-            width: 'auto',
-            table: {
-              body: [[{
-                text: `  ${safeStr(category) || 'GENERAL'}  `,
-                fontSize: 8.5, bold: true, color: NAVY, fillColor: NAVY_LT,
-              }]],
-            },
-            layout: {
-              hLineWidth: () => 1, vLineWidth: () => 1,
-              hLineColor: () => NAVY, vLineColor: () => NAVY,
-              paddingTop: () => 4, paddingBottom: () => 4,
-              paddingLeft: () => 10, paddingRight: () => 10,
-            },
-          },
-          { width: 14, text: '' },
-          {
-            width: 'auto',
-            table: {
-              body: [[{
-                text: `  ${safeStr(status) || 'PENDING'}  `,
-                fontSize: 8.5, bold: true, color: '#1b5e20', fillColor: '#f1f8e9',
-              }]],
-            },
-            layout: {
-              hLineWidth: () => 1, vLineWidth: () => 1,
-              hLineColor: () => '#2e7d32', vLineColor: () => '#2e7d32',
-              paddingTop: () => 4, paddingBottom: () => 4,
-              paddingLeft: () => 10, paddingRight: () => 10,
-            },
-          },
+          badge(clearance || 'CONFIDENTIAL', '#b00000', '#fff2f2', '#cc0000'),
+          badge(safeStr(category) || 'GENERAL', NAVY, NAVY_LT, NAVY),
+          badge(safeStr(status) || 'PENDING', '#1b5e20', '#f1f8e9', '#2e7d32'),
           { width: '*', text: '' },
         ],
+        columnGap: 10,
         margin: [0, 0, 0, 16],
       },
 
-      // Bottom accent bar (thin + thick)
-      { canvas: [{ type: 'line', x1: 100, y1: 0, x2: 415, y2: 0, lineWidth: 0.6, lineColor: '#aaaaaa' }], margin: [0, 0, 0, 5] },
-      { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 4, lineColor: NAVY }] },
+      sec.verificationPanel(seal, documentFont),
     ],
   })
 
@@ -648,6 +650,7 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
             },
           },
           { width: '*', text: '' },
+          sec.compactSeal(seal),
         ],
         margin: [0, 0, 0, 20],
       },
@@ -655,7 +658,7 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
       // Legal disclaimer
       { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.5, lineColor: '#cccccc' }] },
       {
-        text: `This document is classified ${clearance || 'CONFIDENTIAL'} under the laws of the Republic of Rwanda. Unauthorised disclosure, reproduction or distribution is strictly prohibited and may be subject to criminal prosecution. Generated by the Rwanda Investigation Bureau — Sentinel.`,
+        text: `This document is classified ${clearance || 'CONFIDENTIAL'} under the laws of the Republic of Rwanda. Unauthorised disclosure, reproduction or distribution is strictly prohibited and may be subject to criminal prosecution. Generated by the Rwanda Investigation Bureau — Sentinel. ${seal.registered ? `Verification code ${seal.code}; fingerprint ${seal.fingerprint}.` : 'This copy is UNREGISTERED and cannot be verified.'}`,
         fontSize: 7.5, color: '#888888', italics: true, alignment: 'center',
         margin: [0, 8, 0, 0],
       },
@@ -721,6 +724,7 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
             {
               columns: [
                 { text: 'Rwanda Investigation Bureau', fontSize: 7.5, color: '#888888', margin: [0, 4, 0, 0] },
+                { text: sec.footerVerifyLine(seal), fontSize: 7.5, bold: true, color: seal.registered ? NAVY : '#b91c1c', alignment: 'center', margin: [0, 4, 0, 0] },
                 { text: `Page ${currentPage} of ${pageCount}`, fontSize: 7.5, color: '#888888', alignment: 'right', margin: [0, 4, 0, 0] },
               ],
             },
@@ -729,6 +733,14 @@ export async function generateInvestigationPdf(opts: GeneratePdfOptions): Promis
         pdfChrome.footBanner(documentFont),
       ],
     }),
+
+    background: sec.pageBackground(seal),
+    watermark: sec.watermark(seal, documentFont),
+    info: {
+      title: `Criminal Investigation Report ${caseRef || ''}`.trim(),
+      subject: seal.registered ? `Verification code ${seal.code}` : 'Unregistered copy',
+      keywords: seal.hash,
+    },
 
     content,
 
