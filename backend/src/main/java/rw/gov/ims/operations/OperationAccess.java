@@ -8,6 +8,7 @@ import rw.gov.ims.security.Rbac;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +33,14 @@ import java.util.UUID;
  * institution in the operation. This is how a joint operation shares one picture
  * while NISS, say, keeps a source location to itself. Being the lead institution
  * does not override it.
+ *
+ * <h2>Collaborators</h2>
+ * A plan can also be opened to named people: invited, or holding a share link and
+ * its key. A collaborator passes the institution gate in their own name only;
+ * the permission and clearance gates still apply to them unchanged. A
+ * {@code VIEWER} reads, an {@code EDITOR} also draws, within the same object
+ * rules as everyone else. Collaboration never confers a lifecycle action: only
+ * the institutions in the operation submit, approve or run it.
  */
 public final class OperationAccess {
 
@@ -42,10 +51,32 @@ public final class OperationAccess {
     public static final String PLAN = "ops:plan";
     public static final String APPROVE = "ops:approve";
 
-    /** The fields of an operation these rules need. */
+    public static final String VIEWER = "VIEWER";
+    public static final String EDITOR = "EDITOR";
+
+    /**
+     * The fields of an operation these rules need.
+     *
+     * @param collaborators user id to {@code VIEWER} or {@code EDITOR}
+     */
     public record OpView(UUID id, Status status, String leadInstitution,
                          List<String> participatingInstitutions, String classification,
-                         UUID commanderId, UUID submittedBy) {
+                         UUID commanderId, UUID submittedBy, Map<UUID, String> collaborators) {
+
+        public OpView {
+            collaborators = collaborators == null ? Map.of() : Map.copyOf(collaborators);
+        }
+
+        public OpView(UUID id, Status status, String leadInstitution, List<String> participatingInstitutions,
+                      String classification, UUID commanderId, UUID submittedBy) {
+            this(id, status, leadInstitution, participatingInstitutions, classification, commanderId, submittedBy,
+                    Map.of());
+        }
+
+        public OpView withCollaborators(Map<UUID, String> collaborators) {
+            return new OpView(id, status, leadInstitution, participatingInstitutions, classification, commanderId,
+                    submittedBy, collaborators);
+        }
     }
 
     /** The fields of a map object these rules need. */
@@ -62,6 +93,16 @@ public final class OperationAccess {
                 || (op.participatingInstitutions() != null && op.participatingInstitutions().contains(inst)));
     }
 
+    /** {@code VIEWER}, {@code EDITOR}, or null when the caller is not a named collaborator. */
+    public static String collaboratorRole(AuthPayload user, OpView op) {
+        return user.userId() == null ? null : op.collaborators().get(user.userId());
+    }
+
+    /** Through their institution or in their own name. */
+    public static boolean hasAccess(AuthPayload user, OpView op) {
+        return isMember(user, op) || collaboratorRole(user, op) != null;
+    }
+
     public static boolean isLead(AuthPayload user, OpView op) {
         return user.institution() != null && user.institution().equals(op.leadInstitution());
     }
@@ -71,12 +112,23 @@ public final class OperationAccess {
     }
 
     public static boolean canSee(AuthPayload user, OpView op) {
-        return user.can(READ) && isMember(user, op) && cleared(user, op.classification());
+        return user.can(READ) && hasAccess(user, op) && cleared(user, op.classification());
     }
 
     /** May the caller change plan content at all (objects they own, phases, checklist)? */
     public static boolean canEditContent(AuthPayload user, OpView op) {
-        return canSee(user, op) && user.can(PLAN) && OpsLifecycle.editMode(op.status()) != EditMode.LOCKED;
+        return canSee(user, op) && user.can(PLAN) && OpsLifecycle.editMode(op.status()) != EditMode.LOCKED
+                && (isMember(user, op) || EDITOR.equals(collaboratorRole(user, op)));
+    }
+
+    /**
+     * Invite people, issue share links, change or remove collaborators: the lead
+     * institution's planners and the commander, until the plan is archived.
+     */
+    public static boolean canManageSharing(AuthPayload user, OpView op) {
+        boolean commander = op.commanderId() != null && op.commanderId().equals(user.userId());
+        return canSee(user, op) && op.status() != Status.ARCHIVED
+                && ((user.can(PLAN) && isLead(user, op)) || commander);
     }
 
     /** Operation-wide fields (name, partners, classification, phases) belong to the lead institution. */
@@ -93,7 +145,9 @@ public final class OperationAccess {
      *                          agree before an operation is authorised
      */
     public static boolean canPerform(AuthPayload user, OpView op, Action action, boolean allowSelfApproval) {
-        if (!canSee(user, op) || OpsLifecycle.next(op.status(), action).isEmpty()) {
+        // Lifecycle actions belong to the institutions in the operation, never to a
+        // collaborator: an outside approver invited to look must not authorise it.
+        if (!canSee(user, op) || !isMember(user, op) || OpsLifecycle.next(op.status(), action).isEmpty()) {
             return false;
         }
         boolean commander = op.commanderId() != null && op.commanderId().equals(user.userId());
@@ -130,7 +184,7 @@ public final class OperationAccess {
         if (inst.equals(obj.ownerInstitution())) {
             return true;
         }
-        return obj.releasableTo() == null ? isMember(user, op) : obj.releasableTo().contains(inst);
+        return obj.releasableTo() == null ? hasAccess(user, op) : obj.releasableTo().contains(inst);
     }
 
     /** Edit or delete an existing object: visible, editable plan, and drawn by your institution or you lead. */
