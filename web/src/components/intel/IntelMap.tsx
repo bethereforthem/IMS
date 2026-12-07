@@ -3,6 +3,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, forwardRef, useMemo } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
+import { prepareMapContainer, enableClickToFly, flyToFocus } from '@/lib/mapFocus'
 import {
   GEO_KIND_COLOR, GEO_KIND_LABEL, type GeoPoint, type GeoKind, shortDate,
 } from '@/lib/intel-client'
@@ -125,7 +126,7 @@ export const IntelMap = forwardRef<IntelMapHandle, Props>(function IntelMap({
       // Leaflet touches `window` at import time, so it can only be loaded in the
       // browser — every map in this codebase loads it the same way.
       const L = (await import('leaflet')) as unknown as LeafletModule
-      if (cancelled || !divRef.current || mapRef.current) return
+      if (mapRef.current || !prepareMapContainer(divRef.current, cancelled)) return
 
       LRef.current = L
       const map = (L as any).map(divRef.current, {
@@ -141,6 +142,8 @@ export const IntelMap = forwardRef<IntelMapHandle, Props>(function IntelMap({
       ;(L as any).control.layers(layers, {}, { position: 'topright', collapsed: true }).addTo(map)
 
       layerRef.current = (L as any).layerGroup().addTo(map)
+      // Clicking a point flies the camera down onto it, Google Earth style.
+      enableClickToFly(L, map)
       mapRef.current = map
       setReady(true)
     })()
@@ -261,8 +264,10 @@ export const IntelMap = forwardRef<IntelMapHandle, Props>(function IntelMap({
       const marker = markerIndex.current.get(pointId)
       const point = points.find(p => p.id === pointId)
       if (marker && mapRef.current && point) {
-        mapRef.current.setView([point.lat, point.lng], Math.max(mapRef.current.getZoom() ?? 8, 13))
-        marker.openPopup()
+        // Opening the popup triggers the click-to-fly camera move; an already
+        // open popup fires no event, so fly there directly.
+        if (marker.isPopupOpen?.()) flyToFocus(mapRef.current, { lat: point.lat, lng: point.lng })
+        else marker.openPopup()
       }
     },
     async toPNG() {
