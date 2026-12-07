@@ -15,6 +15,7 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
+import { prepareMapContainer, enableClickToFly } from '@/lib/mapFocus'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
 import type { TransitRecord } from '@/types'
 
@@ -49,7 +50,7 @@ export default function TransitMap({ transits, selected }: TransitMapProps) {
     let cleanup: (() => void) | undefined
 
     import('leaflet').then(mod => {
-      if (cancelled || !containerRef.current || mapRef.current) return
+      if (mapRef.current || !prepareMapContainer(containerRef.current, cancelled)) return
       const L = (mod.default ?? mod) as unknown as Record<string, (...a: unknown[]) => never>
 
       const { initialLayer } = createBaseLayers(L as never)
@@ -60,6 +61,7 @@ export default function TransitMap({ transits, selected }: TransitMapProps) {
       layerRef.current = (L.layerGroup as never as () => Record<string, unknown>)()
       ;(layerRef.current.addTo as (m: unknown) => void)(map)
       navRef.current = attachMapNavigation(L as never, map as never)
+      enableClickToFly(L, map)
       setReady(true)
 
       cleanup = () => {
