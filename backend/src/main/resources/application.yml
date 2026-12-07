@@ -9,7 +9,9 @@ spring:
     import: optional:file:./.env[.properties]
 
   datasource:
-    # Supabase Postgres. `stringtype=unspecified` lets the server infer the target
+    # PostgreSQL + PostGIS on a server in Rwanda (locally: :5433/ims_db). The host must
+    # be in ims.data-residency.allowed-db-hosts or the backend refuses to start
+    # (DataResidencyGuard). `stringtype=unspecified` lets the server infer the target
     # type for the custom enum columns (user_role, institution_type, clearance_level,
     # case_status, ...) — without it every write to one of those columns fails with
     # "column is of type user_role but expression is of type character varying".
@@ -19,8 +21,7 @@ spring:
     driver-class-name: org.postgresql.Driver
     hikari:
       pool-name: ims-pool
-      # Supabase's transaction pooler caps connections; staying well under it keeps
-      # headroom for the migration scripts and the SQL editor.
+      # Leaves headroom for migration scripts and an admin's psql session.
       maximum-pool-size: ${IMS_DB_POOL_MAX:10}
       minimum-idle: 2
       connection-timeout: 20000
@@ -135,6 +136,30 @@ ims:
     # Two-person rule for operation plans: whoever submits a plan cannot approve or
     # return it. Set IMS_OPS_SELF_APPROVAL=true only on a single-user test install.
     allow-self-approval: ${IMS_OPS_SELF_APPROVAL:false}
+  data-residency:
+    # Database hosts the backend may use. Hosted services abroad (Supabase, ...) are
+    # refused regardless. Production: the database server in the government data centre.
+    allowed-db-hosts: ${IMS_DB_ALLOWED_HOSTS:localhost,127.0.0.1,::1}
+  tracking:
+    # GPS field trackers (rw.gov.ims.tracking, 20261208_gps_trackers.sql).
+    mqtt:
+      enabled: ${IMS_MQTT_ENABLED:true}
+      host: ${IMS_MQTT_HOST:0.0.0.0}
+      tls-port: ${IMS_MQTT_TLS_PORT:8883}
+      # PKCS#12 keystore with the broker's certificate and key. Without it (or the
+      # password) the broker does not start and the rest of the platform runs on.
+      keystore: ${IMS_MQTT_KEYSTORE:config/mqtt-broker.p12}
+      keystore-password: ${IMS_MQTT_KEYSTORE_PASSWORD:}
+      # Host name or address the trackers dial, shown when a device is registered.
+      public-host: ${IMS_MQTT_PUBLIC_HOST:}
+      # LOCAL SIMULATOR TESTING ONLY: a plain-text port, bound to 127.0.0.1.
+      plain-port: ${IMS_MQTT_PLAIN_PORT:disabled}
+    interval:
+      operations-s: 30     # on an active operation or an open SOS (proposal: every 30 s)
+      standby-s: 300       # otherwise (proposal: every 5 min)
+    geofence-tolerance-m: 50   # GPS error allowance before "left the area" fires
+    sos-radius-m: 3000         # nearby units an SOS is routed to
+    retention-days: ${IMS_TRACKING_RETENTION_DAYS:365}
   geo:
     nominatim-url: https://nominatim.openstreetmap.org
     osrm-url: https://router.project-osrm.org
@@ -154,14 +179,11 @@ ims:
     # The send itself continues past this in the background — see MailService.
     send-timeout: ${MAIL_SEND_TIMEOUT:4s}
   storage:
-    # Field media (photos and video from the mobile agents) lives in Supabase
-    # Storage rather than the database. This is the only part of the service that
-    # talks to Supabase over HTTP — everything else reaches Postgres over JDBC and
-    # needs neither of these values. Left unset, the upload endpoint reports 503
-    # rather than failing obscurely at the point of upload.
-    supabase-url: ${SUPABASE_URL:}
-    service-key: ${SUPABASE_SERVICE_KEY:}
-    bucket: ${IMS_MEDIA_BUCKET:field-media}
+    # Photographs, identity documents and field exhibits, on this server's disk
+    # (rw.gov.ims.storage.LocalMediaStore). Nothing is sent to a cloud provider;
+    # browsers get five-minute signed links. Back this folder up with the database.
+    root: ${IMS_MEDIA_ROOT:media-store}
+    signing-key: ${IMS_MEDIA_SIGNING_KEY:}
     max-file-bytes: 52428800
 
 management:
