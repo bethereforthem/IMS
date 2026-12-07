@@ -8,6 +8,7 @@ import { alarmManager, type MapSoundType } from '@/lib/mapSounds'
 import { alertSignalIconHtml, alertSignalPopupHtml, alertEventSoundType, alertEventSeverity } from '@/lib/mapAlertUtils'
 import { attachMapNavigation, type MapNavHandle } from '@/lib/mapNav'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
+import { prepareMapContainer, enableClickToFly } from '@/lib/mapFocus'
 
 /**
  * Escape a value before it goes into a Leaflet popup.
@@ -127,10 +128,13 @@ export default function MapView({
 
   // ── Map initialisation — runs ONCE ─────────────────────────────────────────
   useEffect(() => {
-    if (!divRef.current || mapRef.current) return
+    const container = divRef.current
+    if (!container || mapRef.current) return
+    // Cleanup can run before the dynamic import resolves (StrictMode remount).
+    let cancelled = false
 
     import('leaflet').then((L) => {
-      if (!divRef.current || mapRef.current) return
+      if (mapRef.current || !prepareMapContainer(container, cancelled)) return
 
       if (!document.getElementById('ims-rnp-map-css')) {
         const s = document.createElement('style')
@@ -153,7 +157,7 @@ export default function MapView({
         document.head.appendChild(s)
       }
 
-      const map = L.map(divRef.current, { center: [-1.9403, 29.8739], zoom: 11, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 100 })
+      const map = L.map(container, { center: [-1.9403, 29.8739], zoom: 11, zoomSnap: 0.5, zoomDelta: 0.5, wheelPxPerZoomLevel: 100 })
       mapRef.current = map
 
       // Shared across every dashboard map — see lib/mapBaseLayers.ts.
@@ -179,10 +183,15 @@ export default function MapView({
       // Search + driving directions (multi-waypoint routing, distance, ETA)
       navRef.current = attachMapNavigation(L, map)
 
+      // Clicking an alert flies the camera down onto it, Google Earth style.
+      enableClickToFly(L, map)
+
       setMapReady(true)
     })
 
     return () => {
+      cancelled = true
+      setMapReady(false)
       navRef.current?.destroy(); navRef.current = null
       if (mapRef.current) { (mapRef.current as { remove: () => void }).remove(); mapRef.current = null }
       eventLayerRef.current = null
@@ -276,9 +285,12 @@ export default function MapView({
   }, [alertEvents, mapReady])
 
   const alarmLabel =
-    alarm.type === 'criminal' ? '⚠ CRIMINAL RECORD'  :
-    alarm.type === 'suspect'  ? '◉ SUSPECT ALERT'    : '⚡ NODE OFFLINE'
+    alarm.type === 'sos'       ? '🆘 SOS — OFFICER'   :
+    alarm.type === 'criminal'  ? '⚠ CRIMINAL RECORD'  :
+    alarm.type === 'suspect'   ? '◉ SUSPECT ALERT'    :
+    alarm.type === 'intrusion' ? '⛔ SECURITY ALERT'  : '⚡ TRACKER OFFLINE'
   const alarmColor =
+    alarm.type === 'sos'      ? '#ef4444' :
     alarm.type === 'criminal' ? '#fb923c' :
     alarm.type === 'suspect'  ? '#fbbf24' : '#94a3b8'
 
