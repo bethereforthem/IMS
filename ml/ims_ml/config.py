@@ -52,10 +52,10 @@ def seed_everything(seed: int) -> None:
 
 
 def load_env() -> dict[str, str]:
-    """Read SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY from the repo's env files.
+    """Read the local database settings (IMS_DB_*) from the repo's env files.
 
-    First file wins, matching web/scripts/lib/index.js — web/.env.local is what
-    Next actually runs with, so it must also be what ml/ extracts with.
+    First file wins; backend/.env comes first, so ml/ reads exactly the
+    database the backend runs against.
     """
     env: dict[str, str] = {}
     for f in paths.ENV_FILES:
@@ -70,6 +70,6 @@ def load_env() -> dict[str, str]:
             if key and key not in env:
                 env[key] = val.strip().strip("\"'")
     for k, v in os.environ.items():           # a real env var overrides the file
-        if k.startswith(("SUPABASE_", "IMS_")):
+        if k.startswith("IMS_"):
             env[k] = v
     return env
