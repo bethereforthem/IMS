@@ -65,6 +65,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 || path.equals("/api/v1/auth/verify-otp")
                 // The caller is locked out by definition, so there is no token to present.
                 || path.equals("/api/v1/auth/password-reset-request")
+                // Public document verification (the QR code on exported PDFs).
+                || path.startsWith("/api/v1/public/verify/")
                 || path.startsWith("/actuator/health")
                 || path.equals("/actuator/info");
     }
