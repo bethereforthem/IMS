@@ -16,6 +16,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -78,6 +79,17 @@ public class OperationRepository {
         return status == null
                 ? jdbc.query(sql, opMapper, institution, institution)
                 : jdbc.query(sql, opMapper, institution, institution, status);
+    }
+
+    /** Operations by id: the plans a user collaborates on in their own name. */
+    public List<Operation> listByIds(Collection<UUID> ids, String status) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        String sql = OP_SELECT + " WHERE o.id = ANY (?::uuid[])" + (status == null ? "" : " AND o.status = ?")
+                + " ORDER BY o.updated_at DESC LIMIT 500";
+        String arr = "{" + String.join(",", ids.stream().map(UUID::toString).toList()) + "}";
+        return status == null ? jdbc.query(sql, opMapper, arr) : jdbc.query(sql, opMapper, arr, status);
     }
 
     public Optional<Operation> find(UUID id) {
@@ -146,8 +158,8 @@ public class OperationRepository {
     /** Is this user real, and which institution do they belong to? */
     public Optional<String> userInstitution(UUID userId) {
         return jdbc.query("""
-                SELECT i.code::text FROM public.users u JOIN public.institutions i ON i.id = u.institution_id
-                 WHERE u.id = ? AND u.active
+                SELECT u.institution::text FROM public.users u
+                 WHERE u.id = ? AND u.active AND u.institution IS NOT NULL
                 """, (rs, i) -> rs.getString(1), userId).stream().findFirst();
     }
 
