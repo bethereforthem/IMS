@@ -36,9 +36,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.110.0",
     "@geoman-io/leaflet-geoman-free": "^2.20.8",
-    "@supabase/supabase-js": "^2.45.0",
     "@turf/turf": "^7.5.1",
     "axios": "^1.7.7",
     "bcryptjs": "^2.4.3",
