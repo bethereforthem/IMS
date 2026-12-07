@@ -26,3 +26,9 @@ backend-run.log
 .classpath
 .project
 .settings/
+
+# MQTT broker keystore for the GPS trackers: holds a private key
+config/*.p12
+
+# Locally stored media (photographs, documents, exhibits): personal data, never in git
+media-store/
