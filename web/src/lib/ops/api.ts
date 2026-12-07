@@ -2,6 +2,7 @@ import { api } from '@/lib/api'
 import type {
   CreateOperationInput, ObjectInput, OpAction, Operation, OpsMeta, Phase, Plan, SaveResult,
   VersionInfo, VersionSnapshot, ChecklistEntry, Classification, OpsInstitution,
+  Candidate, CollabRole, CreatedLink, MyInvitation, Presence, Sharing,
 } from './types'
 
 /** Client for /api/v1/operations (OperationController.java). */
@@ -41,4 +42,42 @@ export const opsApi = {
 
   restore: (id: string, version: number, reason?: string) =>
     api.post<Plan>(`/operations/${id}/versions/${version}/restore`, { reason }),
+
+  // ── Sharing and collaboration (CollaborationController.java) ──────────────
+  /** The plan again after someone else saved, without another audited view. */
+  live: (id: string) => api.get<Plan>(`/operations/${id}/live`),
+
+  presence: (id: string, body: { lat?: number | null; lng?: number | null; selected_id?: string | null }) =>
+    api.post<Presence>(`/operations/${id}/presence`, body),
+
+  sharing: (id: string) => api.get<Sharing>(`/operations/${id}/sharing`),
+
+  candidates: (id: string, q: string) =>
+    api.get<Candidate[]>(`/operations/${id}/sharing/candidates`, { params: { q } }),
+
+  invite: (id: string, body: { user_id: string; role: CollabRole; message?: string }) =>
+    api.post<Sharing>(`/operations/${id}/invitations`, body),
+
+  revokeInvitation: (id: string, inviteId: string) =>
+    api.delete<Sharing>(`/operations/${id}/invitations/${inviteId}`),
+
+  createLink: (id: string, body: { role: CollabRole; label?: string; expires_in_hours: number; max_uses: number }) =>
+    api.post<CreatedLink>(`/operations/${id}/links`, body),
+
+  revokeLink: (id: string, linkId: string) => api.delete<Sharing>(`/operations/${id}/links/${linkId}`),
+
+  setCollaboratorRole: (id: string, userId: string, role: CollabRole) =>
+    api.patch<Sharing>(`/operations/${id}/collaborators/${userId}`, { role }),
+
+  /** Remove someone; pass your own id to leave the plan. */
+  removeCollaborator: (id: string, userId: string) =>
+    api.delete<Sharing | ''>(`/operations/${id}/collaborators/${userId}`),
+
+  myInvitations: () => api.get<MyInvitation[]>('/operations/invitations'),
+
+  respondInvitation: (inviteId: string, accept: boolean) =>
+    api.post<{ operation_id: string; role: CollabRole | null }>(`/operations/invitations/${inviteId}/${accept ? 'accept' : 'decline'}`),
+
+  join: (token: string, key: string) =>
+    api.post<{ operation_id: string; role: CollabRole | 'MEMBER' }>('/operations/join', { token, key }),
 }
