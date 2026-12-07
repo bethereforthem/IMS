@@ -120,7 +120,7 @@ public class IdentityController {
     @Operation(summary = "Register a face embedding for a stored photograph",
             description = """
                     Adds one image to the face-match corpus. The embedding is extracted
-                    on the capture device or at the edge node — the server runs no model
+                    on the capture device (the officer's phone) — the server runs no model
                     — and is stored against an existing `person_media` FACE object so
                     that a photograph and its biometric are deleted together.
 
