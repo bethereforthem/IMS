@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { createBaseLayers } from '@/lib/mapBaseLayers'
+import { prepareMapContainer, enableClickToFly } from '@/lib/mapFocus'
 import { formatDistanceToNow } from 'date-fns'
 import type { WebFieldReport } from '@/lib/api'
 
@@ -127,16 +128,9 @@ export default function IncidentMap({ reports, onSelectReport }: IncidentMapProp
     let cancelled = false
 
     import('leaflet').then(L => {
-      if (cancelled || !container.isConnected || mapRef.current) return
-      // Leaflet stamps `_leaflet_id` on a container it owns. A Fast Refresh
-      // that swaps this module without running cleanup leaves the old map
-      // attached, and re-initialising the same node throws "Map container is
-      // already initialized" — so adopt-and-reset rather than assume.
-      const stamped = container as HTMLDivElement & { _leaflet_id?: number }
-      if (stamped._leaflet_id != null) {
-        delete stamped._leaflet_id
-        container.innerHTML = ''
-      }
+      // Also resets a container a Fast Refresh left stamped with `_leaflet_id`,
+      // which would otherwise throw "Map container is already initialized".
+      if (mapRef.current || !prepareMapContainer(container, cancelled)) return
 
       // Fix default icon paths
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -199,6 +193,9 @@ export default function IncidentMap({ reports, onSelectReport }: IncidentMapProp
         },
       })
       new FullscreenControl().addTo(map)
+
+      // Clicking an incident flies the camera down onto it, Google Earth style.
+      enableClickToFly(L, map)
 
       mapRef.current = map
       setMapReady(true)
