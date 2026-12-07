@@ -125,41 +125,30 @@ public class ImsProperties {
     }
 
     /**
-     * Object storage for field media.
-     *
-     * <p>Not required, and deliberately not validated: this is the only part of the
-     * service that talks to Supabase over HTTP, and an instance that never handles a
-     * mobile upload has no reason to hold the key. The upload endpoint reports 503 when
-     * it is unconfigured rather than failing at the point of upload.
+     * Media storage on this server's disk (see {@code rw.gov.ims.storage.LocalMediaStore}).
+     * Nothing is sent to a cloud provider.
      */
     public static class Storage {
-        private String supabaseUrl = "";
-        private String serviceKey = "";
-        private String bucket = "field-media";
+        /** Folder holding one sub-folder per bucket. Outside anything the web server serves. */
+        private String root = "media-store";
+        /** HMAC key for signed media links; derived from the JWT secret when blank. */
+        private String signingKey = "";
         private long maxFileBytes = 52_428_800L;
 
-        public String getSupabaseUrl() {
-            return supabaseUrl;
+        public String getRoot() {
+            return root;
         }
 
-        public void setSupabaseUrl(String supabaseUrl) {
-            this.supabaseUrl = supabaseUrl;
+        public void setRoot(String root) {
+            this.root = root;
         }
 
-        public String getServiceKey() {
-            return serviceKey;
+        public String getSigningKey() {
+            return signingKey;
         }
 
-        public void setServiceKey(String serviceKey) {
-            this.serviceKey = serviceKey;
-        }
-
-        public String getBucket() {
-            return bucket;
-        }
-
-        public void setBucket(String bucket) {
-            this.bucket = bucket;
+        public void setSigningKey(String signingKey) {
+            this.signingKey = signingKey;
         }
 
         public long getMaxFileBytes() {
@@ -168,11 +157,6 @@ public class ImsProperties {
 
         public void setMaxFileBytes(long maxFileBytes) {
             this.maxFileBytes = maxFileBytes;
-        }
-
-        public boolean isConfigured() {
-            return supabaseUrl != null && !supabaseUrl.isBlank()
-                    && serviceKey != null && !serviceKey.isBlank();
         }
     }
 
