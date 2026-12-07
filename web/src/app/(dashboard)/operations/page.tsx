@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import clsx from 'clsx'
 import { formatDistanceToNow } from 'date-fns'
-import { Plus, Loader2, Map as MapIcon } from 'lucide-react'
+import toast from 'react-hot-toast'
+import { Plus, Loader2, Map as MapIcon, MailOpen } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { hasPermission } from '@/lib/rbac'
 import { apiErrorMessage } from '@/lib/api'
@@ -13,7 +14,7 @@ import { useTranslation } from '@/components/shared/I18nProvider'
 import { opsApi } from '@/lib/ops/api'
 import { TEMPLATES, TEMPLATE_ORDER } from '@/lib/ops/templates'
 import { CLASSIFICATION_COLORS } from '@/lib/ops/symbols'
-import type { Classification, OpStatus, OpType, Operation, OpsInstitution } from '@/lib/ops/types'
+import type { Classification, MyInvitation, OpStatus, OpType, Operation, OpsInstitution } from '@/lib/ops/types'
 import { SymbolIcon } from '@/components/ops/SymbolIcon'
 import {
   ClassificationPicker, InstitutionPicker, Modal, fromLocalInput, ghostBtn, inputCls, labelCls, primaryBtn,
@@ -29,6 +30,31 @@ export default function OperationsPage() {
   const [status, setStatus] = useState<OpStatus | 'ALL'>('ALL')
   const [creating, setCreating] = useState(false)
   const canPlan = !!user && hasPermission(user.role, 'ops:plan')
+  const router = useRouter()
+  const [invites, setInvites] = useState<MyInvitation[]>([])
+  const [answering, setAnswering] = useState<string | null>(null)
+
+  useEffect(() => {
+    opsApi.myInvitations().then(r => setInvites(r.data)).catch(() => setInvites([]))
+  }, [])
+
+  const answer = async (inv: MyInvitation, accept: boolean) => {
+    setAnswering(inv.id)
+    try {
+      await opsApi.respondInvitation(inv.id, accept)
+      setInvites(list => list.filter(i => i.id !== inv.id))
+      if (accept) {
+        toast.success(t('ops.invites.accepted', { name: inv.code_name }))
+        router.push(`/operations/${inv.operation_id}`)
+      } else {
+        toast.success(t('ops.invites.declined'))
+      }
+    } catch (e) {
+      toast.error(apiErrorMessage(e, t('ops.saveFailedGeneric')))
+    } finally {
+      setAnswering(null)
+    }
+  }
 
   useEffect(() => {
     setOps(null)
@@ -50,6 +76,43 @@ export default function OperationsPage() {
           </button>
         )}
       </div>
+
+      {invites.length > 0 && (
+        <section className="rounded-xl border border-blue-900/60 bg-blue-950/20">
+          <h2 className="flex items-center gap-2 border-b border-blue-900/40 px-4 py-2 text-sm font-semibold text-blue-100">
+            <MailOpen className="h-4 w-4" /> {t('ops.invites.title')}
+          </h2>
+          <ul className="divide-y divide-blue-900/30">
+            {invites.map(inv => {
+              const cls = CLASSIFICATION_COLORS[inv.classification]
+              return (
+                <li key={inv.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-white">
+                      {inv.code_name}
+                      <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase" style={{ background: cls.bg, color: cls.fg }}>{t(cls.label)}</span>
+                      <span className="text-xs font-normal text-slate-400">{inv.lead_institution}</span>
+                    </p>
+                    <p className="text-xs text-slate-400">
+                      {t('ops.invites.from', { name: inv.invited_by_name, institution: inv.invited_by_institution, role: t(`ops.share.role.${inv.role}`) })}
+                      {' · '}{formatDistanceToNow(new Date(inv.created_at), { addSuffix: true })}
+                    </p>
+                    {inv.message && <p className="mt-1 text-xs italic text-slate-300">“{inv.message}”</p>}
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={answering === inv.id} onClick={() => void answer(inv, false)} className={ghostBtn}>
+                      {t('ops.invites.decline')}
+                    </button>
+                    <button type="button" disabled={answering === inv.id} onClick={() => void answer(inv, true)} className={primaryBtn}>
+                      {answering === inv.id ? <Loader2 className="h-4 w-4 animate-spin" /> : t('ops.invites.accept')}
+                    </button>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-1">
         {STATUSES.map(s => (
