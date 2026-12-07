@@ -1,0 +1,608 @@
+\documentclass[12pt,a4paper]{article}
+
+% ---------------- Packages ----------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{setspace}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{cite}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}{tools/}}
+\onehalfspacing
+\setlength{\parskip}{0.4em}
+\definecolor{navy}{HTML}{0B2545}
+\titleformat{\section}{\Large\bfseries\color{navy}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{navy}}{\thesubsection}{1em}{}
+\captionsetup{font=small,labelfont=bf}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14.5pt}
+\fancyhf{}
+\fancyhead[L]{\small SENTINEL -- Project Proposal}
+\fancyhead[R]{\small Group 4}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\begin{document}
+
+% ---------------- Title page ----------------
+\begin{titlepage}
+\centering
+\vspace*{1.5cm}
+{\Huge\bfseries\color{navy} SENTINEL\par}
+\vspace{0.6cm}
+{\Large\bfseries A Unified, IoT-Enabled Operations and Intelligence System for Professional Operation Planning in Rwanda's Security Forces\par}
+\vspace{0.6cm}
+{\large For the Rwanda National Police, RIB, RDF, NISS, RCS and Community Security Forces\par}
+\vspace{1.2cm}
+{\large\bfseries Project Proposal\par}
+\vspace{1.5cm}
+{\large\bfseries Group 4\par}
+\vspace{0.4cm}
+{\large
+Kayigamba David \quad (223012275)\\[0.25cm]
+Igihozo Divine \quad (223006154)\\[0.25cm]
+Shyaka David \quad (223020625)\par}
+\vfill
+{\large December 2026\par}
+\end{titlepage}
+
+% ---------------- Abstract ----------------
+\begin{abstract}
+\noindent Rwanda's security institutions -- the Rwanda National Police (RNP), the Rwanda Investigation Bureau (RIB), the Rwanda Defence Force (RDF), the National Intelligence and Security Service (NISS), the Rwanda Correctional Service (RCS) and community security forces -- plan and execute operations with information that is scattered across separate records, weakly supervised and difficult to account for. This proposal presents \textbf{SENTINEL}, a unified, secure, multi-institutional criminal intelligence and operations management system supported by Internet of Things (IoT) devices. SENTINEL combines a source- and time-tagged intelligence sharing service, operation planning and follow-up, field identity verification through the National ID (NID), and live tracking of officers and patrol vehicles using purpose-built GPS trackers built from an ESP32 microcontroller, a GPS module, a 4G LTE module, a Li-Po battery with a TP4056 USB-C charger, a power button, an SOS button and red, yellow and green status LEDs. Access is controlled by role at the user interface, API and database layers; every access and change is written to a tamper-proof, hash-chained audit log, and a Security Information and Event Management (SIEM) component detects insider threats and offline devices. The methodology combines quantitative system and device measurements with qualitative feedback from officers and commanders of the participating institutions, within the limits of Rwanda's law on the protection of personal data and privacy.
+\end{abstract}
+
+\noindent\textbf{Keywords:} Criminal intelligence sharing, Internet of Things (IoT), GPS tracking, ESP32, 4G LTE, Operation planning, Role-based access control (RBAC), Tamper-proof audit log, SIEM, Rwanda security forces
+
+\newpage
+\tableofcontents
+\newpage
+\listoffigures
+\listoftables
+\newpage
+
+% =====================================================
+\section{Introduction}
+% =====================================================
+\subsection{Background}
+Rwanda has six main bodies that provide security: the Rwanda National Police (RNP), the Rwanda Investigation Bureau (RIB), the Rwanda Defence Force (RDF), the National Intelligence and Security Service (NISS), the Rwanda Correctional Service (RCS) and community security forces. Each has its own legal mandate, but much of their work overlaps. A suspect investigated by RIB may be stopped by RNP at a checkpoint, held by RCS after a court decision, or be the subject of an Interpol notice. Good decisions therefore depend on information held by several institutions at once.
+
+Research on policing shows that intelligence-led policing works only when information moves quickly and reliably between agencies and reaches the officers in the field \cite{ratcliffe2016,chermak2013}. Studies of the United States after 11 September 2001 and of the European Union show that separate databases, a culture of secrecy and weak accountability leave blind spots that offenders can exploit \cite{fitterman2025,aden2018}. At the same time, GPS and geographic information systems let commanders see where officers are and where incidents happen in near real time \cite{sorensen1997}, and handheld devices can give patrols the information they need while they move \cite{seipel2014}.
+
+Rwanda has strong digital infrastructure, including nationwide 4G LTE coverage and a national identity system, and it has a modern data protection law \cite{rwandaDPL2021}. SENTINEL uses these to give the country's security institutions one secure, accountable platform for sharing intelligence and for planning, carrying out and following up operations.
+
+\subsection{Problem Statement}
+Rwanda's six security institutions plan and carry out operations with information that is scattered, weakly supervised and hard to account for. The problem has three parts.
+
+\paragraph{Separated intelligence information.} Each institution keeps its own records, so intelligence is siloed. A suspect held by one institution may be unknown to another, and a warrant sitting in one inbox cannot stop a release processed by another. Field officers have no digital way to check whether a person is wanted, convicted or flagged by Interpol; they rely on slow radio calls, during which suspects can flee. Intelligence events are not attributed to a source, so commanders cannot judge how reliable they are, and Interpol notices are entered by hand with no link to the national suspect database.
+
+\paragraph{Lack of operational oversight.} Commanders cannot see in real time where officers are, or how an operation is progressing against its plan. Where a wanted suspect was found is rarely recorded in a searchable form, so their movements cannot be reconstructed. There is also no central monitoring that could detect insider threats or a compromised system, such as bulk record queries, repeated failed logins or GPS trackers going offline.
+
+\paragraph{Failure of operational accountability.} Tasks, decisions and field actions are not reliably linked to a named officer, a time and a place, so responsibility is hard to establish. Records of persons in transit, desertions from service and community threats have no place in any system, and reporting is slow and inconsistent.
+
+A unified, secure and accountable system is therefore needed to connect these institutions, support professional operation planning and provide real-time oversight in the field.
+
+\subsection{Scope}
+The project covers the design, development and pilot evaluation of the following components:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{IoT field layer:} a purpose-built GPS tracker for officers and patrol vehicles (ESP32 microcontroller, GPS module, 4G LTE module, Li-Po battery with TP4056 USB-C charger, power button, SOS button and red/yellow/green status LEDs). GPS tracking is the only IoT function in this project; cameras and other sensors are outside the scope.
+  \item \textbf{Core platform:} services for identity and access management, intelligence sharing, operation planning and follow-up, field identity verification, GPS tracking and geofencing, alerts, reporting and machine-learning analytics, and SIEM-based threat detection.
+  \item \textbf{Data layer:} a relational and spatial database (PostgreSQL with PostGIS), an append-only hash-chained audit log, a time-series store for GPS positions and encrypted object storage.
+  \item \textbf{User applications:} a command-and-control web dashboard, a mobile application for field officers, an RCS custody interface, a reporting portal and a multilingual (English, Kinyarwanda, French) help assistant that works offline.
+  \item \textbf{External integrations:} automated ingestion of Interpol I-24/7 notices, lookups in the national ID registry and bilateral queries with partner countries within treaty limits.
+\end{enumerate}
+The pilot is limited to a few selected units. Integration with live national systems will depend on formal approval from the institutions concerned.
+
+\subsection{Objectives}
+\subsubsection{General Objective}
+To design and develop a unified, secure, multi-institutional criminal intelligence and operations management system, supported by IoT devices (GPS tools), that enables Rwanda's security forces to share intelligence in real time, verify identities in the field, plan and monitor operations, track criminal movements, analyse crime patterns and detect internal threats, within a framework that respects Rwanda's data protection law and each institution's legal authority.
+
+\subsubsection{Specific Objectives}
+\textbf{Core objectives}
+\begin{enumerate}[leftmargin=*]
+  \item To develop an integrated information sharing mechanism, so that intelligence collected by any institution is immediately visible to every other institution with the appropriate clearance, and every event is tagged at creation with its origin and time so that it can be traced.
+  \item To establish an effective monitoring and follow-up mechanism using IoT devices: GPS tools that show where officers and patrol vehicles are, with each task followed up until it is closed.
+  \item To improve coordination and accountability in operations by linking every operation to its intelligence, assigned units and named officers, and keeping a complete record of orders, movements and actions.
+  \item To strengthen data protection and access control through role-based access at the UI, API and database layers, so each user sees only what their institution and role legally permit, and through a permanent, tamper-proof audit log of every access, login and modification that cannot be altered even by administrators.
+\end{enumerate}
+
+\textbf{Supporting objectives}
+\begin{enumerate}[leftmargin=*,resume]
+  \item To enable authorised field officers to check a person against the criminal intelligence database within seconds, using an NID card scan or manual NID entry.
+  \item To capture the officer's GPS coordinates automatically whenever a field check reveals a criminal record, building a location history for wanted suspects, and to show officer positions during operations.
+  \item To provide each officer and patrol vehicle with an SOS button on the GPS tracker that sends an emergency alert with the current position to the commander and nearby units.
+  \item To give the Rwanda Correctional Service a real-time interface to manage custody status, flag escapes and record releases, with alerts.
+  \item To detect, log and respond automatically to suspicious system behaviour (brute force, bulk enumeration, off-hours access, offline GPS trackers) through a SIEM.
+  \item To automate the ingestion of Interpol I-24/7 notices and enable bilateral queries with partner countries within treaty limits.
+  \item To let users generate filtered reports for any period (daily to annual, or custom) using one uniform filter framework, and to build a machine-learning dataset from the intake forms that shows where crime is concentrated and how it is trending.
+  \item To provide an in-app help assistant that works offline, in English, Kinyarwanda and French, explains the system and draws charts from live data.
+\end{enumerate}
+
+\subsection{Hypothesis}
+A unified, IoT-enabled operations and intelligence system will measurably improve the speed, coordination and accountability of security operations in Rwanda. Specifically:
+\begin{itemize}[leftmargin=*]
+  \item field identity checks will take less than 5 seconds, compared with several minutes when a radio call is needed;
+  \item at least 95\% of operational tasks will be traceable to a named officer, a time and a GPS location; and
+  \item commanders will see officer and vehicle positions with a delay of less than 30 seconds during operations.
+\end{itemize}
+
+\subsection{System Architecture}
+Figure~\ref{fig:arch} shows the overall architecture. Field devices (GPS trackers carried by officers or mounted in patrol vehicles, and officers' smartphones) talk to the core platform over secure 4G LTE links, using MQTT over TLS and HTTPS. All traffic passes through a single API gateway, which authenticates every request before it reaches the platform services. The services share a common data layer, and external systems such as Interpol I-24/7 and the national ID registry are reached through dedicated connectors.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig1_System_Architecture.jpg}
+  \caption{Overall system architecture of SENTINEL}
+  \label{fig:arch}
+\end{figure}
+
+% =====================================================
+\section{Literature Review}
+% =====================================================
+This section reviews six studies on inter-agency information sharing, intelligence capacity, real-time mapping and mobile support for patrols. For each study it gives the context, the methodology, the main findings and the gaps that SENTINEL addresses.
+
+\subsection{Best Practices for Local Law Enforcement in Counterterrorism \texorpdfstring{\cite{fitterman2025}}{}}
+\paragraph{Introduction.} This master's thesis examines the role of local law enforcement in the United States' counterterrorism system. Local officers are often the first to see early signs of radicalisation and attack planning, yet communication between local, state and federal agencies remains fragmented, inconsistent and sometimes informal.
+
+\paragraph{Methodology.} The study uses a qualitative policy-analysis approach based on publicly available sources, government reports and existing information-sharing models. It reviews the structural, technological and cultural barriers to sharing, describes best practices for local departments and proposes a secure, interoperable system for suspicious activity reporting.
+
+\paragraph{Key Findings and Gaps.} Fragmented systems, inconsistent data and incompatible platforms create blind spots, and missed connections can delay or derail important intelligence. The author concludes that a unified, privacy-conscious system is achievable, built on standardised reporting fields, cloud infrastructure, role-based access control and audit logging with internal oversight. However, the proposal remains conceptual: it is not implemented or tested, it focuses on the US federal context, and it does not cover live location tracking, field identity checks or operation planning and follow-up.
+
+\subsection{Law Enforcement's Information Sharing Infrastructure: A National Assessment \texorpdfstring{\cite{chermak2013}}{}}
+\paragraph{Introduction.} After the 11 September 2001 attacks, state, local and tribal (SLT) agencies in the United States were expected to build intelligence capacity and share information at every level of government, mainly through fusion centres. Before this study, very little empirical evidence existed on how well this was working.
+
+\paragraph{Methodology.} The authors ran a national web-based survey of two groups: SLT officers chosen by their agencies to lead intelligence capacity building, and staff who attended the 2007 and 2008 National Fusion Center Conferences. The survey covered working relationships, threat awareness, preparedness and obstacles to information sharing.
+
+\paragraph{Key Findings and Gaps.} Fusion centre respondents were much better prepared and more aware of threats than SLT agencies. Fewer than ten percent of SLT respondents strongly agreed that their agency had adequate intelligence capacity, and only about 17\% believed their agency provided actionable intelligence in a timely manner. The study confirms that ``silos of information'' remain and that managing large volumes of shared data is a major challenge. Its limits are that it measures perceptions rather than system performance, and it proposes no technical solution for real-time sharing.
+
+\subsection{SMART Mapping for Law Enforcement Settings \texorpdfstring{\cite{sorensen1997}}{}}
+\paragraph{Introduction.} Crime mapping has traditionally been static: crimes are plotted days, weeks or months after they occur. This chapter introduces SMART (Spatial Management, Analysis and Resource Tracking) mapping, which combines GIS with live location capture.
+
+\paragraph{Methodology.} The author reviews off-the-shelf technologies -- geographic information systems (GIS), the global positioning system (GPS), automated vehicle location (AVL) and management information systems -- and shows how they can be combined. Examples include handheld GPS receivers for mapping hot-spots in the field and AVL-based dispatch guided by artificial intelligence.
+
+\paragraph{Key Findings and Gaps.} Real-time mapping can shorten response times, improve officer safety, support better resource allocation and improve crime forecasting. The chapter predates modern cellular IoT, so it does not address low-cost connected trackers, secure data transmission, sharing between agencies or accountability for what officers do with the data. SENTINEL applies the SMART idea using ESP32-based trackers over 4G LTE, with every position linked to a named officer and an operation.
+
+\subsection{Cooperation and Confidentiality: Information Sharing between the Swedish Social Service and the Police \texorpdfstring{\cite{alexius2026}}{}}
+\paragraph{Introduction.} In Sweden, social workers can decide whether to disclose client information to the police in juvenile crime prevention. They face a conflict between keeping client information confidential and cooperating with the police.
+
+\paragraph{Methodology.} The authors used thematic content analysis, through the lens of neo-institutional theory, on policy documents and on interviews with social services managers, social workers and police officers in a medium-sized municipality.
+
+\paragraph{Key Findings and Gaps.} Cooperation with the police was described positively but vaguely, while client confidentiality was treated as the most important objective, so information sharing in practice was restrictive. The study shows that sharing between institutions depends on clear legal rules and on each institution's mandate and trust. Its limits are that it covers a single municipality and recommends no tools. For SENTINEL, it shows that each institution's legal authority must be written into the access rules (clearance levels and row-level security), not left to individual discretion.
+
+\subsection{HAMPP: A Handheld Assistant for Military and Police Patrols \texorpdfstring{\cite{seipel2014}}{}}
+\paragraph{Introduction.} Military and police patrols need timely information about events along their route. This information is usually gathered by hand before a patrol, which is slow, expensive and unreliable.
+
+\paragraph{Methodology.} The authors designed and partly built HAMPP, a device-independent mobile system. A PHP server and a MySQL database hold alert information, a mapping interface (first the Google Maps API) shows the patrol route, and geolocation alerts tell the patrol when it is near people or events of interest. Patrol members can record new information and share it with other patrols in real time, and route deviations are flagged to the command post.
+
+\paragraph{Key Findings and Gaps.} The prototype showed that a handheld assistant can speed up patrol planning and give patrols situational awareness. However, the prototype synchronised all data to all devices, it was not yet tested in the field or with limited connectivity, and the paper does not address role-based access, audit trails or integration across agencies. SENTINEL adds server-side filtering by clearance, dedicated GPS hardware with an SOS button, and a tamper-proof audit log.
+
+\subsection{Information Sharing, Secrecy and Trust among Law Enforcement and Secret Service Institutions in the European Union \texorpdfstring{\cite{aden2018}}{}}
+\paragraph{Introduction.} Sharing information between security agencies across borders has become central to EU security policy, but it conflicts both with fundamental rights (data protection and the presumption of innocence) and with the secretive culture of police and intelligence services.
+
+\paragraph{Methodology.} The paper is a qualitative, normative analysis of EU institutions and arrangements, including centralised databases and formal and informal networks. It compares how secrecy works in police agencies and in secret services and examines its relationship with trust, transparency and accountability.
+
+\paragraph{Key Findings and Gaps.} Mistrust still limits cooperation, but standardised tools, especially shared databases run by EU agencies, have made routine information sharing an everyday practice. Cooperation between secret services remains mostly bilateral, and accountability mechanisms lag behind. The paper calls for stronger oversight but does not propose a technical design. SENTINEL's design responds directly: shared databases with clearance-based access build trust between institutions, and an immutable audit log provides accountability.
+
+\subsection{Summary of Gaps and How SENTINEL Addresses Them}
+Table~\ref{tab:gaps} summarises the gaps identified in the literature and the design response of SENTINEL.
+
+\begin{table}[H]
+\centering
+\caption{Gaps in the reviewed literature and SENTINEL's response}
+\label{tab:gaps}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.2cm}LL@{}}
+\toprule
+\textbf{Source} & \textbf{Gap identified} & \textbf{SENTINEL response} \\
+\midrule
+Fitterman \cite{fitterman2025} & Unified system proposed only conceptually; no field or location dimension & Implemented platform with IoT GPS trackers and field verification app \\
+Chermak et al. \cite{chermak2013} & Information silos; intelligence not timely or actionable & Real-time, source-tagged intelligence sharing across six institutions \\
+Sorensen \cite{sorensen1997} & Real-time mapping without connected, accountable devices & ESP32 + GPS + 4G LTE trackers linked to named officers and operations \\
+Alexius et al. \cite{alexius2026} & Sharing depends on individual discretion and vague rules & Legal mandates encoded as RBAC and row-level security \\
+Seipel et al. \cite{seipel2014} & All data synced to all devices; no access control or audit & Clearance-filtered results and tamper-proof audit log \\
+Aden \cite{aden2018} & Mistrust and weak accountability among agencies & Shared database with clearance levels, immutable logs and SIEM monitoring \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================
+\section{Methodology}
+% =====================================================
+\subsection{System Architecture Overview}
+SENTINEL follows a layered architecture (Figure~\ref{fig:arch}) with five parts: (i) the IoT and field layer, (ii) secure communication, (iii) the core platform services, (iv) the data layer and (v) the presentation layer for the users of each institution. The services are modular, so each can be developed, tested and scaled on its own, and new institutions or devices can be added without redesigning the system. The project follows an iterative development life cycle: requirements, design, prototyping, integration, testing and pilot evaluation (Appendix~\ref{app:gantt}).
+
+\subsection{IoT Field Tracker Design}
+The SENTINEL field tracker is a small, battery-powered device carried by officers or mounted in patrol vehicles. It reports its position to the platform at regular intervals and lets an officer send an emergency alert with one press. Figure~\ref{fig:iot} shows its block diagram, and Table~\ref{tab:bom} lists the components.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig2_IoT_Tracker_Block_Diagram.jpg}
+  \caption{Hardware block diagram of the SENTINEL field tracker}
+  \label{fig:iot}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Components of the SENTINEL field tracker}
+\label{tab:bom}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.6cm}p{2.6cm}L@{}}
+\toprule
+\textbf{Component} & \textbf{Interface} & \textbf{Function} \\
+\midrule
+ESP32 module & -- & Main controller: reads sensors, builds and sends packets, manages power \\
+GPS module (NEO-6M) & UART1 & Provides latitude, longitude, speed and time (NMEA sentences) \\
+4G LTE module & UART2 (AT commands) & Cellular link to the platform using MQTT over TLS \\
+Li-Po battery (3.7 V) & Power & Rechargeable energy source for a full duty shift \\
+USB-C charger (TP4056) & Power & Safe charging with over-charge and over-discharge protection \\
+Power button & Power & Switches the device on and off \\
+SOS button & GPIO (interrupt) & Sends an emergency alert with the current position \\
+Red, yellow, green LEDs & GPIO & Show device status: GPS fix, network and battery \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{ESP32 Microcontroller}
+The ESP32 is a low-cost, low-power system-on-chip with a dual-core 240 MHz processor, several hardware UARTs, GPIO pins, an analogue-to-digital converter and deep-sleep modes \cite{espressif_esp32}. In SENTINEL it reads the GPS module, formats location packets (device ID, latitude, longitude, speed, battery level and time), sends them through the LTE module, handles SOS interrupts, drives the status LEDs and puts the device into sleep between reports to save energy.
+
+\subsubsection{GPS Module}
+The GPS module (u-blox NEO-6M class) receives satellite signals through a ceramic antenna and outputs standard NMEA sentences at 1 Hz over a serial (UART) link \cite{ublox_neo6}. The firmware extracts the position, speed and UTC time from these sentences.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.4\textwidth}\centering
+    \includegraphics[height=4cm,keepaspectratio]{esp32.jpg}
+    \caption{ESP32 module}\end{subfigure}\hfill
+  \begin{subfigure}[b]{0.4\textwidth}\centering
+    \includegraphics[height=4cm,keepaspectratio]{gps.jpg}
+    \caption{GPS module}\end{subfigure}
+  \caption{Processing and positioning components}
+  \label{fig:esp-gps}
+\end{figure}
+
+\subsubsection{4G LTE Module}
+The 4G LTE module connects the tracker to the mobile network using a nano-SIM. The ESP32 controls it with AT commands over a second UART and publishes data to the platform's MQTT broker. MQTT is a lightweight publish/subscribe protocol designed for constrained devices and unreliable networks \cite{mqtt5}, and it is secured here with TLS. When there is no coverage, positions are buffered on the device and sent once the connection returns.
+
+\subsubsection{Power Subsystem: Li-Po Battery, TP4056 Charger and Power Button}
+A 3.7 V rechargeable lithium-polymer (Li-Po) battery powers the tracker. A TP4056 charging module with a USB-C port charges the battery safely and protects it against over-charge and deep discharge. A latching power button switches the device on and off. The ESP32 measures battery voltage through its ADC and reports the battery level with every packet, so that devices close to empty can be identified.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{lte4g.jpg}
+    \caption{4G LTE module}\end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{lipo.jpg}
+    \caption{Li-Po battery}\end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{tp4056.jpg}
+    \caption{USB-C charger (TP4056)}\end{subfigure}
+  \caption{Communication and power components}
+  \label{fig:power}
+\end{figure}
+
+The required battery capacity is estimated from the average current drawn by the device:
+\begin{equation}
+  C_{\text{battery}}\,(\text{mAh}) = \frac{I_{\text{avg}}\,(\text{mA}) \times T_{\text{shift}}\,(\text{h})}{\text{DoD}}
+  \label{eq:battery}
+\end{equation}
+where $I_{\text{avg}}$ is the average current, $T_{\text{shift}}$ is the required operating time and DoD is the usable depth of discharge. Assuming an average draw of about 50 mA for the ESP32, 45 mA for the GPS module, 30 mA for the LTE module (reporting every 30 s) and 5 mA for the LEDs, $I_{\text{avg}} \approx 130$ mA. For a 12-hour shift with $\text{DoD}=0.8$:
+\[
+  C_{\text{battery}} = \frac{130 \times 12}{0.8} = 1950\ \text{mAh},
+\]
+so a 2000 mAh Li-Po cell is selected. These figures are design estimates and will be confirmed by measurement during prototyping. Because the LTE module draws short current peaks while transmitting, a bulk capacitor will be placed close to its supply pins.
+
+\subsubsection{SOS Button and Status LEDs}
+The SOS button is connected to a GPIO pin configured as a hardware interrupt, so it wakes the ESP32 even from sleep. When it is pressed, the tracker immediately sends a high-priority alert with its current position; the platform forwards the alert to the commander and nearby units. The red, yellow and green LEDs give the officer simple feedback: green for a GPS fix and network connection, yellow for searching or a low battery, and red for an error or an SOS in progress.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{powerbtn.jpg}
+    \caption{Power button}\end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{sos.jpg}
+    \caption{SOS button}\end{subfigure}\hfill
+  \begin{subfigure}[b]{0.32\textwidth}\centering
+    \includegraphics[height=3.4cm,keepaspectratio]{leds.jpg}
+    \caption{Red, yellow and green LEDs}\end{subfigure}
+  \caption{User controls and status indicators}
+  \label{fig:controls}
+\end{figure}
+
+\subsubsection{Tracker Firmware Logic}
+The firmware runs a simple loop:
+\begin{enumerate}[leftmargin=*]
+  \item wake up and wait for a valid GPS fix (yellow LED while searching);
+  \item build a JSON packet with device ID, position, speed, battery level and time;
+  \item publish the packet over MQTT/TLS, or store it locally if there is no network;
+  \item set the LED state and return to light sleep until the next reporting interval (for example, 30 s during operations and 5 min on standby);
+  \item if the SOS interrupt fires at any point, send an SOS packet immediately and repeat it until the platform acknowledges it.
+\end{enumerate}
+
+\subsection{Core Platform and Technology Stack}
+The core platform is made of the services shown in Figure~\ref{fig:arch}, reached through a single API gateway. The proposed technologies are listed in Table~\ref{tab:stack}.
+
+\begin{table}[H]
+\centering
+\caption{Proposed technology stack}
+\label{tab:stack}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.2cm}L@{}}
+\toprule
+\textbf{Layer} & \textbf{Technology} \\
+\midrule
+Tracker firmware & C/C++ on ESP32 (Arduino / ESP-IDF), MQTT client with TLS \\
+Messaging & MQTT broker (TLS 1.3), HTTPS/REST \\
+Backend services & Node.js (Express) or Python (FastAPI), JSON Web Tokens \\
+Database & PostgreSQL with PostGIS, row-level security, time-series extension for GPS data \\
+Web dashboard & React.js with an interactive map (OpenStreetMap / Leaflet) \\
+Mobile application & Flutter (Android), NID card scan and manual NID entry \\
+Security monitoring & SIEM with correlation rules, centralised log collection \\
+Analytics & Python (pandas, scikit-learn) for hot-spot and trend analysis \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Operation Planning and Follow-up}
+Figure~\ref{fig:lifecycle} shows the life cycle of an operation in SENTINEL. Intelligence is captured with its source, officer, time and location; it is verified, graded for reliability and shared according to clearance. An operation is then planned and linked to its intelligence, units and named officers, and approved by a commander. During execution, GPS trackers show every officer and vehicle on the command map. Field actions are recorded with GPS coordinates, open tasks are followed up until they are closed, and the operation ends with an after-action report. Every step is written to the audit log.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig3_Operation_Lifecycle.jpg}
+  \caption{Operation life cycle from intelligence capture to closure}
+  \label{fig:lifecycle}
+\end{figure}
+
+To detect when a unit leaves the area or route assigned to an operation, the distance between two GPS positions is computed with the haversine formula:
+\begin{equation}
+  d = 2R\arcsin\!\left(\sqrt{\sin^2\!\frac{\Delta\varphi}{2} + \cos\varphi_1\cos\varphi_2\,\sin^2\!\frac{\Delta\lambda}{2}}\right)
+\end{equation}
+where $\varphi$ is latitude, $\lambda$ is longitude (in radians) and $R \approx 6371$ km is the Earth's radius. When a unit is further than a set distance from its assigned area, or outside the area's polygon, the commander is alerted.
+
+\subsection{Field Identity Verification}
+Field officers can check a person in seconds by scanning their NID card or typing the NID number. Figure~\ref{fig:seq} shows the sequence. The request carries the officer's token and GPS position; the gateway and the access-control service check the officer's role and clearance; the identity verification service queries the intelligence database for wanted status, convictions and Interpol flags. If a record is found, a sighting is stored with the GPS coordinates and the commander and nearby units are alerted. The officer receives only what their clearance allows, and the query is logged.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig4_Identity_Verification_Sequence.jpg}
+  \caption{Sequence diagram of field identity verification}
+  \label{fig:seq}
+\end{figure}
+
+\subsection{Database Design}
+The database is designed in PostgreSQL with the PostGIS extension, so that locations, areas and routes can be stored and queried spatially. Figure~\ref{fig:er} shows the main entities and their relationships, and Table~\ref{tab:entities} describes them.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig6_ER_Diagram.jpg}
+  \caption{Entity-relationship diagram of the core SENTINEL database}
+  \label{fig:er}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Main database entities}
+\label{tab:entities}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{5.4cm}L@{}}
+\toprule
+\textbf{Entity} & \textbf{Description} \\
+\midrule
+INSTITUTION, OFFICER & Institutions and their officers, with rank, role and clearance level \\
+PERSON & Persons of interest: NID, identity details, photo, wanted status \\
+INTELLIGENCE\_EVENT & Intelligence with source institution, reporting officer, reliability, location and time \\
+OPERATION, OPERATION\_ASSIGNMENT, TASK & Operations, the officers and units assigned, and follow-up tasks \\
+GPS\_DEVICE, LOCATION\_PING & Trackers and the time-stamped positions they report \\
+SIGHTING & Places and times where a person of interest was found, with method and officer \\
+ALERT & Alerts raised by SOS presses, geofence breaches, identity checks and the SIEM \\
+CUSTODY\_RECORD & RCS custody status, admissions, escapes and releases \\
+INTERPOL\_NOTICE & Notices ingested from Interpol I-24/7 and linked to persons \\
+AUDIT\_LOG & Append-only, hash-chained record of every access and change \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Security, Access Control and Data Protection}
+Security is designed in layers, as shown in Figure~\ref{fig:sec}.
+
+\paragraph{Role-based access control.} Following the RBAC model \cite{sandhu1996}, permissions are attached to roles, and roles to officers. Access is checked at three layers: the user interface shows only the functions allowed for the role; the API checks the token and applies a policy based on institution, role and clearance; and the database applies row-level security, so that even a faulty or compromised service cannot return records the user is not entitled to. This puts into practice the legal limits of each institution, which the literature shows should not depend on individual discretion \cite{alexius2026,aden2018}.
+
+\paragraph{Tamper-proof audit log.} Every login, query and change is recorded in an append-only log. Each entry stores the hash of the previous one, so modifying or deleting any entry breaks the chain and is detected, an approach based on secure audit logging research \cite{schneier1999}:
+\begin{equation}
+  h_n = \text{SHA-256}\left(e_n \parallel h_{n-1}\right)
+\end{equation}
+where $e_n$ is the content of entry $n$ and $h_{n-1}$ is the hash of the previous entry. The chain head is regularly copied to separate storage, so that even administrators cannot silently rewrite the log.
+
+\paragraph{Security monitoring (SIEM).} Authentication, API, database and device logs are collected centrally, following log management guidance \cite{nist80092}. Correlation rules detect brute-force logins, bulk enumeration of records, access outside duty hours, access outside clearance, and offline GPS trackers. Responses include locking the account or revoking the token, alerting a security officer and opening an incident.
+
+\paragraph{Data protection.} The system follows Rwanda's Law N$^\circ$~058/2021 on the protection of personal data and privacy \cite{rwandaDPL2021}: data is collected only for lawful security purposes, kept only as long as necessary, encrypted in transit (TLS) and at rest (AES-256), and every access is recorded and auditable. Data used for machine learning is anonymised.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig5_Security_Architecture.jpg}
+  \caption{Security architecture: layered RBAC, hash-chained audit log and SIEM}
+  \label{fig:sec}
+\end{figure}
+
+\subsection{Reporting and Machine-Learning Analytics}
+All reports use one filter framework (period, institution, district, offence type and status), so the same filters work for daily, weekly, monthly, annual and custom reports. Intake forms produce a structured, anonymised dataset. Crime concentration is shown with kernel density estimation (KDE) over incident locations:
+\begin{equation}
+  \hat{f}(\mathbf{x}) = \frac{1}{n h^2}\sum_{i=1}^{n} K\!\left(\frac{\lVert \mathbf{x}-\mathbf{x}_i\rVert}{h}\right)
+\end{equation}
+where $\mathbf{x}_i$ are the $n$ incident locations, $K$ is a kernel function (for example, Gaussian) and $h$ is the bandwidth. Trends over time are analysed with time-series methods, and the results are displayed on the dashboard as hot-spot maps and charts, supporting the intelligence-led allocation of resources \cite{ratcliffe2016,sorensen1997}.
+
+\subsection{Data Collection Methodology}
+The research uses a mixed-methods approach. Quantitative data comes from the prototype and the pilot (system logs and device measurements); qualitative data comes from interviews and questionnaires with users from the participating institutions.
+
+\subsubsection{Quantitative Data Collection}
+\begin{table}[H]
+\centering
+\caption{Quantitative data collection parameters}
+\label{tab:quant}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}p{3.3cm}p{2.8cm}L@{}}
+\toprule
+\textbf{Data type} & \textbf{Source} & \textbf{Frequency} & \textbf{Key metrics} \\
+\midrule
+Officer / vehicle position & GPS tracker & Every 30 s (operations) & Position error (m), reporting delay (s) \\
+Device health & Tracker telemetry & Every packet & Battery (\%), uptime (\%), signal \\
+Identity checks & Mobile app, API logs & Per check & Response time (s), hit rate \\
+SOS alerts & GPS tracker & Per press & Time to reach commander (s) \\
+Operations \& tasks & Platform database & Per operation & Tasks closed on time (\%), traceability (\%) \\
+Security events & SIEM & Continuous & Detection rate, time to respond \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Two key performance indicators are defined as follows:
+\begin{equation}
+  \text{Traceability (\%)} = \frac{\text{Tasks linked to officer, time and location}}{\text{Total tasks}} \times 100
+\end{equation}
+\begin{equation}
+  \text{Tracker uptime (\%)} = \frac{\text{Time reporting positions}}{\text{Total duty time}} \times 100
+\end{equation}
+
+\begin{table}[H]
+\centering
+\caption{System performance evaluation targets}
+\label{tab:targets}
+\small
+\begin{tabularx}{\textwidth}{@{}Lp{3.6cm}p{3.6cm}@{}}
+\toprule
+\textbf{Metric} & \textbf{Target value} & \textbf{Measurement period} \\
+\midrule
+Field identity check response time & $< 5$ s & Per request \\
+Position update delay on dashboard & $< 30$ s & Continuous \\
+GPS position accuracy (open sky) & $\leq 10$ m & Pilot tests \\
+Tracker battery life & $\geq 12$ h & Per shift \\
+Task traceability & $\geq 95\%$ & Weekly \\
+Platform availability & $\geq 99\%$ & Monthly \\
+Detection of simulated attacks by SIEM & $\geq 90\%$ & Test campaign \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Qualitative Data Collection}
+\begin{table}[H]
+\centering
+\caption{Target stakeholder groups and sampling strategy}
+\label{tab:qual}
+\small
+\begin{tabularx}{\textwidth}{@{}Lp{4.6cm}p{3.2cm}@{}}
+\toprule
+\textbf{Stakeholder group} & \textbf{Research method} & \textbf{Sample size} \\
+\midrule
+Field officers (RNP, RIB, community security) & Semi-structured interviews & 20--30 participants \\
+Commanders and operation planners & In-depth interviews & 8--12 participants \\
+Intelligence analysts (RIB, NISS, RDF) & Semi-structured interviews & 5--10 participants \\
+RCS custody officers & Structured questionnaire & 10--15 participants \\
+ICT and security administrators & Technical interviews & 3--5 participants \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The interview and questionnaire instruments are given in Appendix~\ref{app:questions}.
+
+\subsection{Ethical Considerations}
+The study will start only after written approval from the participating institutions and the university's ethics committee. Participation is voluntary and based on informed consent. Pilot testing will use synthetic or anonymised personal data unless the institution concerned formally authorises the use of real records. Interview data will be anonymised and stored securely, and classified information will not be published.
+
+% =====================================================
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+This proposal has presented SENTINEL, a unified, IoT-enabled operations and intelligence system for Rwanda's security forces. It addresses the three main problems identified: intelligence separated between institutions, weak oversight of operations, and poor accountability. It does so by combining real-time, source-tagged intelligence sharing; operation planning and follow-up; field identity verification; live tracking with low-cost ESP32-based GPS trackers with an SOS button; and layered security with role-based access, a tamper-proof audit log and SIEM monitoring. The literature review shows that earlier work either stayed conceptual, focused on one part of the problem, or lacked access control and accountability; SENTINEL brings these elements together and will be evaluated in a pilot with both quantitative and qualitative methods. If successful, it will help Rwanda's security institutions work as one, with faster decisions in the field and full accountability for every action.
+
+\section*{Recommendations}
+\addcontentsline{toc}{section}{Recommendations}
+\begin{enumerate}[leftmargin=*]
+  \item Run a pilot with selected RNP and RIB units before any national rollout.
+  \item Establish a joint governance committee of all six institutions to approve data-sharing rules and clearance levels.
+  \item Host the platform in a government data centre and have its security independently audited before production use.
+  \item Train officers and commanders on the system and on data protection obligations.
+  \item Extend the system step by step to other institutions, districts and partner countries, based on the pilot results.
+\end{enumerate}
+
+% ---------------- References ----------------
+\newpage
+\addcontentsline{toc}{section}{References}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% ---------------- Appendices ----------------
+\newpage
+\appendix
+\section*{Appendix}
+\addcontentsline{toc}{section}{Appendix}
+
+\section{Interview Questions and Survey Instruments}
+\label{app:questions}
+
+\subsection{Field Officer Interview Questions (10--15 minutes)}
+\begin{enumerate}[leftmargin=*]
+  \item How do you currently check whether a person you stop is wanted or has a criminal record, and how long does it take?
+  \item What problems do you face in receiving information from other institutions during patrols or operations?
+  \item How useful would an NID check on a mobile device be in your daily work? What concerns do you have?
+  \item How do you feel about carrying a GPS tracker with an SOS button during duty?
+  \item Rate the ease of use of the prototype application on a scale of 1--5 and suggest improvements.
+\end{enumerate}
+
+\subsection{Commander and Operation Planner Interview Questions (20--30 minutes)}
+\begin{enumerate}[leftmargin=*]
+  \item How are operations currently planned, assigned and followed up in your institution?
+  \item How do you currently know where your officers are during an operation?
+  \item What information from other institutions would most improve your operation planning?
+  \item How would a complete record of orders, movements and actions affect accountability in your unit?
+  \item What risks or challenges do you see in deploying SENTINEL across institutions?
+\end{enumerate}
+
+\subsection{Intelligence Analyst Interview Questions (20--30 minutes)}
+\begin{enumerate}[leftmargin=*]
+  \item How is intelligence currently shared with other institutions, and how long does it take?
+  \item How do you judge the reliability of an intelligence report today?
+  \item Which clearance levels and sharing rules should apply between institutions?
+  \item What analyses (hot-spots, trends, networks) would be most valuable to you?
+\end{enumerate}
+
+\subsection{RCS Custody Officer Questionnaire (5--10 minutes)}
+\begin{enumerate}[leftmargin=*]
+  \item How are custody status changes (admission, transfer, release) currently recorded? (Paper / Spreadsheet / Information system / Other)
+  \item How quickly are other institutions informed of an escape? (Minutes / Hours / Days)
+  \item Have you ever processed a release that should have been stopped by a warrant from another institution? (Yes / No / Not sure)
+  \item Rate your satisfaction with current information sharing on a scale of 1 (very dissatisfied) to 5 (very satisfied).
+  \item What features would you like in a real-time custody interface? (Open-ended)
+\end{enumerate}
+
+\subsection{ICT and Security Administrator Interview Questions (15--20 minutes)}
+\begin{enumerate}[leftmargin=*]
+  \item What security incidents or insider threats concern you most in current systems?
+  \item What hosting, network and integration constraints must SENTINEL respect?
+  \item How should audit logs be reviewed, and by whom?
+  \item What is the expected procedure when a GPS tracker goes offline?
+\end{enumerate}
+
+\section{Project Implementation Timeline}
+\label{app:gantt}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{Fig7_Gantt_Chart.jpg}
+  \caption{Gantt chart of the project implementation timeline}
+  \label{fig:gantt}
+\end{figure}
+
+\end{document}
