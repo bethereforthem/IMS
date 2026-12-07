@@ -3,7 +3,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { fieldReportsApi, type WebFieldReport } from '@/lib/api'
-import { supabase } from '@/lib/supabase'
 import { formatDistanceToNow, format } from 'date-fns'
 import {
   MapPin, RefreshCw, X, Shield, AlertTriangle,
@@ -316,25 +315,12 @@ export default function NISSIncidentsPage() {
 
   useEffect(() => { load() }, [load])
 
-  // Subscribe to Supabase Realtime for instant map updates when a field report
-  // is inserted or updated, instead of polling every 20 s. The third
-  // subscription — INSERT on agent_location_pings — went with P08.
+  // Refresh from the platform's own backend every 15 s. This used to subscribe to
+  // Supabase Realtime, which sent every report change through a cloud service
+  // outside Rwanda; the data now never leaves the local server.
   useEffect(() => {
-    const ch = supabase
-      .channel('incidents-realtime')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'field_reports' },
-        () => load(true)
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'field_reports' },
-        () => load(true)
-      )
-      .subscribe()
-
-    return () => { supabase.removeChannel(ch) }
+    const id = setInterval(() => { if (!document.hidden) void load(true) }, 15_000)
+    return () => clearInterval(id)
   }, [load])
 
   const displayed = reports.filter(r => {
